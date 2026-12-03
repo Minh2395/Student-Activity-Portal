@@ -1,4 +1,3 @@
-import 'package:flutter_dotenv/flutter_dotenv.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:student_activity_portal/data/datasources/remote/api_config.dart';
 import 'package:student_activity_portal/data/models/activity.dart';
@@ -6,10 +5,7 @@ import 'package:student_activity_portal/data/models/registration.dart';
 import 'package:student_activity_portal/main.dart';
 
 void main() {
-  test('ApiConfig loads baseUrl from .env', () async {
-    TestWidgetsFlutterBinding.ensureInitialized();
-    await dotenv.load(fileName: '.env');
-
+  test('ApiConfig resolves a valid baseUrl', () {
     expect(ApiConfig.baseUrl, isNotEmpty);
     expect(ApiConfig.baseUrl, contains(':5157/api'));
   });
