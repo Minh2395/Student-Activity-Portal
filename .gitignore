@@ -86,3 +86,5 @@ venv/
 # Local IDE / OS files
 # ==============================
 desktop.ini
+reference
+context.md
