@@ -1,30 +1,52 @@
-// This is a basic Flutter widget test.
-//
-// To perform an interaction with a widget in your test, use the WidgetTester
-// utility in the flutter_test package. For example, you can send tap and scroll
-// gestures. You can also use WidgetTester to find child widgets in the widget
-// tree, read text, and verify that the values of widget properties are correct.
-
-import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
-
+import 'package:student_activity_portal/data/datasources/remote/api_config.dart';
+import 'package:student_activity_portal/data/models/activity.dart';
+import 'package:student_activity_portal/data/models/registration.dart';
 import 'package:student_activity_portal/main.dart';
 
 void main() {
-  testWidgets('Counter increments smoke test', (WidgetTester tester) async {
-    // Build our app and trigger a frame.
+  test('ApiConfig resolves a valid baseUrl', () {
+    expect(ApiConfig.baseUrl, isNotEmpty);
+    expect(ApiConfig.baseUrl, contains(':5157/api'));
+  });
+
+  test('ActivityModel and RegistrationModel parse JSON', () {
+    final activity = ActivityModel.fromJson({
+      'activityId': 1,
+      'categoryId': 2,
+      'categoryName': 'Học thuật',
+      'organizerId': 1,
+      'activityName': 'Cuộc thi Lập trình ICPC',
+      'startTime': '2026-12-10T08:00:00',
+      'endTime': '2026-12-10T12:00:00',
+      'registrationDeadline': '2026-12-08T23:59:00',
+      'maxParticipants': 80,
+      'currentParticipants': 12,
+      'status': 'Published',
+      'createdAt': '2026-12-03T10:00:00',
+    });
+    expect(activity.categoryName, 'Học thuật');
+    expect(activity.currentParticipants, 12);
+
+    final reg = RegistrationModel.fromJson({
+      'registrationId': 10,
+      'studentId': 1,
+      'studentCode': '2024001',
+      'studentName': 'Trần Minh Anh',
+      'activityId': 1,
+      'activityName': 'Cuộc thi Lập trình ICPC',
+      'registeredAt': '2026-12-03T12:00:00',
+      'status': 'Pending',
+    });
+    expect(reg.studentCode, '2024001');
+    expect(reg.status, 'Pending');
+  });
+
+  testWidgets('MainNavigationPage displays Hoạt động and Sinh viên tabs', (
+    WidgetTester tester,
+  ) async {
     await tester.pumpWidget(const StudentActivityPortalApp());
-
-    // Verify that our counter starts at 0.
-    expect(find.text('0'), findsOneWidget);
-    expect(find.text('1'), findsNothing);
-
-    // Tap the '+' icon and trigger a frame.
-    await tester.tap(find.byIcon(Icons.add));
-    await tester.pump();
-
-    // Verify that our counter has incremented.
-    expect(find.text('0'), findsNothing);
-    expect(find.text('1'), findsOneWidget);
+    expect(find.text('Hoạt động'), findsOneWidget);
+    expect(find.text('Sinh viên'), findsOneWidget);
   });
 }

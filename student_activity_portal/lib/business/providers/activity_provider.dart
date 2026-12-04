@@ -1,0 +1,246 @@
+import 'package:flutter/foundation.dart';
+
+import '../../data/models/activity.dart';
+import '../../data/models/activity_category.dart';
+import '../../data/models/registration.dart';
+import '../../data/repositories/activity_category_repository.dart';
+import '../../data/repositories/activity_repository.dart';
+import '../../data/repositories/registration_repository.dart';
+
+class ActivityProvider extends ChangeNotifier {
+  final ActivityCategoryRepository _categoryRepo;
+  final ActivityRepository _activityRepo;
+  final RegistrationRepository _registrationRepo;
+
+  ActivityProvider({
+    ActivityCategoryRepository? categoryRepo,
+    ActivityRepository? activityRepo,
+    RegistrationRepository? registrationRepo,
+  }) : _categoryRepo = categoryRepo ?? ActivityCategoryRepository(),
+       _activityRepo = activityRepo ?? ActivityRepository(),
+       _registrationRepo = registrationRepo ?? RegistrationRepository();
+
+  List<ActivityCategoryModel> _categories = [];
+  List<ActivityModel> _activities = [];
+  List<RegistrationModel> _registrations = [];
+  int? _selectedCategoryId;
+  bool _isLoading = false;
+  String? _errorMessage;
+
+  List<ActivityCategoryModel> get categories => _categories;
+  List<ActivityModel> get activities => _activities;
+  List<RegistrationModel> get registrations => _registrations;
+  int? get selectedCategoryId => _selectedCategoryId;
+  bool get isLoading => _isLoading;
+  String? get errorMessage => _errorMessage;
+
+  Future<void> loadInitial() async {
+    _isLoading = true;
+    _errorMessage = null;
+    notifyListeners();
+    try {
+      _categories = await _categoryRepo.getCategories();
+      _activities = await _activityRepo.getActivities(
+        categoryId: _selectedCategoryId,
+      );
+    } catch (e) {
+      _errorMessage = e.toString();
+    } finally {
+      _isLoading = false;
+      notifyListeners();
+    }
+  }
+
+  Future<void> selectCategory(int? categoryId) async {
+    _selectedCategoryId = categoryId;
+    await loadActivities();
+  }
+
+  Future<void> loadCategories() async {
+    try {
+      _categories = await _categoryRepo.getCategories();
+      notifyListeners();
+    } catch (e) {
+      _errorMessage = e.toString();
+      notifyListeners();
+    }
+  }
+
+  Future<void> loadActivities() async {
+    _isLoading = true;
+    _errorMessage = null;
+    notifyListeners();
+    try {
+      _activities = await _activityRepo.getActivities(
+        categoryId: _selectedCategoryId,
+      );
+    } catch (e) {
+      _errorMessage = e.toString();
+    } finally {
+      _isLoading = false;
+      notifyListeners();
+    }
+  }
+
+  Future<bool> createCategory(String name, String? description) async {
+    _errorMessage = null;
+    try {
+      final created = await _categoryRepo.createCategory(
+        categoryName: name,
+        description: description,
+      );
+      _categories.add(created);
+      notifyListeners();
+      return true;
+    } catch (e) {
+      _errorMessage = e.toString();
+      notifyListeners();
+      return false;
+    }
+  }
+
+  Future<bool> updateCategory(int id, String name, String? description) async {
+    _errorMessage = null;
+    try {
+      final updated = await _categoryRepo.updateCategory(
+        categoryId: id,
+        categoryName: name,
+        description: description,
+      );
+      final idx = _categories.indexWhere((c) => c.categoryId == id);
+      if (idx != -1) _categories[idx] = updated;
+      notifyListeners();
+      return true;
+    } catch (e) {
+      _errorMessage = e.toString();
+      notifyListeners();
+      return false;
+    }
+  }
+
+  Future<bool> deleteCategory(int id) async {
+    _errorMessage = null;
+    try {
+      await _categoryRepo.deleteCategory(id);
+      _categories.removeWhere((c) => c.categoryId == id);
+      if (_selectedCategoryId == id) _selectedCategoryId = null;
+      notifyListeners();
+      return true;
+    } catch (e) {
+      _errorMessage = e.toString();
+      notifyListeners();
+      return false;
+    }
+  }
+
+  Future<bool> createActivity({
+    required int categoryId,
+    required String activityName,
+    String? description,
+    String? location,
+    required DateTime startTime,
+    required DateTime endTime,
+    required DateTime registrationDeadline,
+    required int maxParticipants,
+  }) async {
+    _errorMessage = null;
+    try {
+      final created = await _activityRepo.createActivity(
+        categoryId: categoryId,
+        activityName: activityName,
+        description: description,
+        location: location,
+        startTime: startTime,
+        endTime: endTime,
+        registrationDeadline: registrationDeadline,
+        maxParticipants: maxParticipants,
+      );
+      _activities.insert(0, created);
+      notifyListeners();
+      return true;
+    } catch (e) {
+      _errorMessage = e.toString();
+      notifyListeners();
+      return false;
+    }
+  }
+
+  Future<bool> cancelActivity(int activityId) async {
+    _errorMessage = null;
+    try {
+      await _activityRepo.cancelActivity(activityId);
+      await loadActivities();
+      return true;
+    } catch (e) {
+      _errorMessage = e.toString();
+      notifyListeners();
+      return false;
+    }
+  }
+
+  Future<void> loadRegistrations({int? activityId, int? studentId}) async {
+    _errorMessage = null;
+    try {
+      _registrations = await _registrationRepo.getRegistrations(
+        activityId: activityId,
+        studentId: studentId,
+      );
+      notifyListeners();
+    } catch (e) {
+      _errorMessage = e.toString();
+      notifyListeners();
+    }
+  }
+
+  Future<bool> registerStudent({
+    required int studentId,
+    required int activityId,
+  }) async {
+    _errorMessage = null;
+    try {
+      final created = await _registrationRepo.register(
+        studentId: studentId,
+        activityId: activityId,
+      );
+      _registrations.insert(0, created);
+      await loadActivities();
+      return true;
+    } catch (e) {
+      _errorMessage = e.toString().replaceFirst('Exception: ', '');
+      notifyListeners();
+      return false;
+    }
+  }
+
+  Future<bool> updateRegistrationStatus(
+    int registrationId,
+    String status, {
+    int? activityId,
+  }) async {
+    _errorMessage = null;
+    try {
+      final updated = await _registrationRepo.updateStatus(
+        registrationId: registrationId,
+        status: status,
+      );
+      final idx = _registrations.indexWhere(
+        (r) => r.registrationId == registrationId,
+      );
+      if (idx != -1) _registrations[idx] = updated;
+      await loadActivities();
+      return true;
+    } catch (e) {
+      _errorMessage = e.toString();
+      notifyListeners();
+      return false;
+    }
+  }
+
+  @override
+  void dispose() {
+    _categoryRepo.dispose();
+    _activityRepo.dispose();
+    _registrationRepo.dispose();
+    super.dispose();
+  }
+}
