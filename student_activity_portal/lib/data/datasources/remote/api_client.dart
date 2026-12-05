@@ -3,6 +3,12 @@ import 'dart:convert';
 import 'package:http/http.dart' as http;
 
 class ApiClient {
+  static String? _token;
+
+  static void setToken(String? token) {
+    _token = token;
+  }
+
   final String baseUrl;
   final http.Client _client;
 
@@ -14,6 +20,7 @@ class ApiClient {
   Map<String, String> get _headers => {
     'Content-Type': 'application/json',
     'Accept': 'application/json',
+    if (_token != null && _token!.isNotEmpty) 'Authorization': 'Bearer $_token',
   };
 
   // Tạo URL cho API

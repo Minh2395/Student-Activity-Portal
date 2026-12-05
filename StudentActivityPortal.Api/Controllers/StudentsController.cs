@@ -1,5 +1,4 @@
-
-using Microsoft.AspNetCore.Identity;
+using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
 using StudentActivityPortal.Api.Data;
@@ -10,10 +9,10 @@ namespace StudentActivityPortal.Api.Controllers;
 
 [ApiController]
 [Route("api/[controller]")]
+[Authorize(Roles = "Admin")]
 public class StudentsController : ControllerBase
 {
     private readonly ApplicationDbContext _context;
-    private readonly PasswordHasher<User> _passwordHasher = new();
 
     public StudentsController(ApplicationDbContext context)
     {
@@ -108,13 +107,9 @@ public class StudentsController : ControllerBase
             FullName = dto.FullName,
             PhoneNumber = dto.PhoneNumber,
             Role = "Student",
-            IsActive = true
+            IsActive = true,
+            PasswordHash = BCrypt.Net.BCrypt.HashPassword(dto.Password)
         };
-
-        user.PasswordHash = _passwordHasher.HashPassword(
-            user,
-            dto.Password
-        );
 
         var student = new Student
         {
