@@ -212,7 +212,7 @@ public class StudentsController : ControllerBase
         {
             return BadRequest(new
             {
-                message = "Sinh viên đã bị vô hiệu hóa."
+                message = "Sinh viên đã bị xóa."
             });
         }
 
@@ -222,7 +222,7 @@ public class StudentsController : ControllerBase
 
         return Ok(new
         {
-            message = "Vô hiệu hóa sinh viên thành công."
+            message = "Xóa sinh viên thành công."
         });
     }
 }

@@ -1,6 +1,7 @@
 class ActivityModel {
   final int activityId;
   final int categoryId;
+  final String? categoryName;
   final int organizerId;
   final String activityName;
   final String? description;
@@ -9,12 +10,14 @@ class ActivityModel {
   final DateTime endTime;
   final DateTime registrationDeadline;
   final int maxParticipants;
+  final int currentParticipants;
   final String status;
   final DateTime createdAt;
 
   const ActivityModel({
     required this.activityId,
     required this.categoryId,
+    this.categoryName,
     required this.organizerId,
     required this.activityName,
     this.description,
@@ -23,6 +26,7 @@ class ActivityModel {
     required this.endTime,
     required this.registrationDeadline,
     required this.maxParticipants,
+    this.currentParticipants = 0,
     required this.status,
     required this.createdAt,
   });
@@ -31,6 +35,7 @@ class ActivityModel {
     return ActivityModel(
       activityId: json['activityId'] as int,
       categoryId: json['categoryId'] as int,
+      categoryName: json['categoryName'] as String?,
       organizerId: json['organizerId'] as int,
       activityName: json['activityName'] as String,
       description: json['description'] as String?,
@@ -41,6 +46,7 @@ class ActivityModel {
         json['registrationDeadline'] as String,
       ),
       maxParticipants: json['maxParticipants'] as int,
+      currentParticipants: (json['currentParticipants'] as int?) ?? 0,
       status: json['status'] as String,
       createdAt: DateTime.parse(json['createdAt'] as String),
     );

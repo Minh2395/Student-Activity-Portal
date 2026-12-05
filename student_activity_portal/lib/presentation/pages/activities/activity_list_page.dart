@@ -1,0 +1,212 @@
+import 'package:flutter/material.dart';
+
+import '../../../business/providers/activity_provider.dart';
+import '../../../data/models/activity.dart';
+import 'activity_category_page.dart';
+import 'activity_detail_page.dart';
+import 'add_activity_page.dart';
+import 'registration_list_page.dart';
+
+class ActivityListPage extends StatefulWidget {
+  const ActivityListPage({super.key});
+
+  @override
+  State<ActivityListPage> createState() => _ActivityListPageState();
+}
+
+class _ActivityListPageState extends State<ActivityListPage> {
+  late final ActivityProvider _provider;
+  final ScrollController _categoryScrollController = ScrollController();
+
+  @override
+  void initState() {
+    super.initState();
+    _provider = ActivityProvider();
+    _provider.loadInitial();
+  }
+
+  @override
+  void dispose() {
+    _categoryScrollController.dispose();
+    _provider.dispose();
+    super.dispose();
+  }
+
+  Future<void> _openAddActivity() async {
+    final created = await Navigator.push<bool>(
+      context,
+      MaterialPageRoute(
+        builder: (_) => AddActivityPage(activityProvider: _provider),
+      ),
+    );
+    if (created == true && mounted) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text('Tạo hoạt động thành công!'),
+          backgroundColor: Colors.green,
+        ),
+      );
+    }
+  }
+
+  Future<void> _openDetails(ActivityModel activity) async {
+    final deleted = await Navigator.push<bool>(
+      context,
+      MaterialPageRoute(
+        builder: (_) => ActivityDetailPage(
+          activity: activity,
+          activityProvider: _provider,
+        ),
+      ),
+    );
+    if (deleted == true && mounted) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text('Đã xóa hoạt động khỏi hệ thống.'),
+          backgroundColor: Colors.green,
+        ),
+      );
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return Scaffold(
+      appBar: AppBar(
+        title: const Text('Hoạt động Khoa CNTT'),
+        actions: [
+          IconButton(
+            tooltip: 'Danh mục hoạt động',
+            icon: const Icon(Icons.category),
+            onPressed: () {
+              Navigator.push(
+                context,
+                MaterialPageRoute(
+                  builder: (_) =>
+                      ActivityCategoryPage(activityProvider: _provider),
+                ),
+              );
+            },
+          ),
+          IconButton(
+            tooltip: 'Quản lý đăng ký',
+            icon: const Icon(Icons.assignment_turned_in),
+            onPressed: () {
+              Navigator.push(
+                context,
+                MaterialPageRoute(
+                  builder: (_) =>
+                      RegistrationListPage(activityProvider: _provider),
+                ),
+              );
+            },
+          ),
+          IconButton(
+            tooltip: 'Làm mới',
+            icon: const Icon(Icons.refresh),
+            onPressed: () => _provider.loadInitial(),
+          ),
+        ],
+      ),
+      floatingActionButton: FloatingActionButton(
+        heroTag: 'add_activity_fab',
+        onPressed: _openAddActivity,
+        child: const Icon(Icons.add),
+      ),
+      body: AnimatedBuilder(
+        animation: _provider,
+        builder: (context, _) {
+          return Column(
+            children: [
+              if (_provider.categories.isNotEmpty)
+                Scrollbar(
+                  controller: _categoryScrollController,
+                  thumbVisibility: true,
+                  child: SingleChildScrollView(
+                    controller: _categoryScrollController,
+                    scrollDirection: Axis.horizontal,
+                    padding: const EdgeInsets.fromLTRB(12, 8, 12, 12),
+                    child: Wrap(
+                    spacing: 8,
+                    children: [
+                      FilterChip(
+                        label: const Text('Tất cả'),
+                        selected: _provider.selectedCategoryId == null,
+                        onSelected: (_) => _provider.selectCategory(null),
+                      ),
+                      ..._provider.categories.map(
+                        (cat) => FilterChip(
+                          label: Text(cat.categoryName),
+                          selected:
+                              _provider.selectedCategoryId == cat.categoryId,
+                          onSelected: (selected) => _provider.selectCategory(
+                            selected ? cat.categoryId : null,
+                          ),
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              ),
+              Expanded(child: _buildBody()),
+            ],
+          );
+        },
+      ),
+    );
+  }
+
+  Widget _buildBody() {
+    if (_provider.isLoading) {
+      return const Center(child: CircularProgressIndicator());
+    }
+    if (_provider.errorMessage != null && _provider.activities.isEmpty) {
+      return Center(
+        child: Padding(
+          padding: const EdgeInsets.all(16),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Text(
+                _provider.errorMessage!,
+                textAlign: TextAlign.center,
+                style: const TextStyle(color: Colors.red),
+              ),
+              const SizedBox(height: 12),
+              ElevatedButton(
+                onPressed: _provider.loadInitial,
+                child: const Text('Thử lại'),
+              ),
+            ],
+          ),
+        ),
+      );
+    }
+    if (_provider.activities.isEmpty) {
+      return const Center(child: Text('Chưa có hoạt động nào.'));
+    }
+
+    return ListView.separated(
+      padding: const EdgeInsets.all(12),
+      itemCount: _provider.activities.length,
+      separatorBuilder: (_, _) => const SizedBox(height: 8),
+      itemBuilder: (context, index) {
+        final item = _provider.activities[index];
+        return Card(
+          child: ListTile(
+            leading: const CircleAvatar(child: Icon(Icons.event)),
+            title: Text(item.activityName),
+            subtitle: Text(
+              '${item.categoryName ?? ''}'
+              '${item.location != null ? ' • ${item.location}' : ''}\n'
+              'SL: ${item.currentParticipants}/${item.maxParticipants} • ${item.status}',
+            ),
+            isThreeLine: true,
+            trailing: const Icon(Icons.chevron_right),
+            onTap: () => _openDetails(item),
+          ),
+        );
+      },
+    );
+  }
+}
