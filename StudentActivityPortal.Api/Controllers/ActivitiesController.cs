@@ -158,13 +158,20 @@ public class ActivitiesController : ControllerBase
     [HttpDelete("{id:int}")]
     public async Task<IActionResult> DeleteActivity(int id)
     {
-        var activity = await _context.Activities.FindAsync(id);
+        var activity = await _context.Activities
+            .Include(a => a.Registrations)
+            .FirstOrDefaultAsync(a => a.ActivityId == id);
         if (activity == null)
         {
             return NotFound(new { message = "Không tìm thấy hoạt động." });
         }
 
-        activity.Status = "Cancelled";
+        if (activity.Registrations.Count > 0)
+        {
+            _context.Registrations.RemoveRange(activity.Registrations);
+        }
+
+        _context.Activities.Remove(activity);
         await _context.SaveChangesAsync();
 
         return NoContent();

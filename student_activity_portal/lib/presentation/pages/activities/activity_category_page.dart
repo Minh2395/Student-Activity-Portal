@@ -101,6 +101,7 @@ class _ActivityCategoryPageState extends State<ActivityCategoryPage> {
     return Scaffold(
       appBar: AppBar(title: const Text('Danh mục hoạt động')),
       floatingActionButton: FloatingActionButton(
+        heroTag: 'add_category_fab',
         onPressed: () => _showCategoryDialog(),
         child: const Icon(Icons.add),
       ),

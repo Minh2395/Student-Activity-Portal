@@ -67,10 +67,44 @@ class ActivityRepository {
     throw Exception('Không thể tạo hoạt động (${response.statusCode})');
   }
 
-  Future<void> cancelActivity(int activityId) async {
+  Future<ActivityModel> updateActivity({
+    required int activityId,
+    required int categoryId,
+    required String activityName,
+    String? description,
+    String? location,
+    required DateTime startTime,
+    required DateTime endTime,
+    required DateTime registrationDeadline,
+    required int maxParticipants,
+    String status = 'Published',
+  }) async {
+    final response = await _apiClient.put(
+      '/activities/$activityId',
+      body: {
+        'categoryId': categoryId,
+        'activityName': activityName,
+        'description': description,
+        'location': location,
+        'startTime': startTime.toIso8601String(),
+        'endTime': endTime.toIso8601String(),
+        'registrationDeadline': registrationDeadline.toIso8601String(),
+        'maxParticipants': maxParticipants,
+        'status': status,
+      },
+    );
+    if (response.statusCode == 200) {
+      return ActivityModel.fromJson(
+        jsonDecode(utf8.decode(response.bodyBytes)) as Map<String, dynamic>,
+      );
+    }
+    throw Exception('Không thể cập nhật hoạt động (${response.statusCode})');
+  }
+
+  Future<void> deleteActivity(int activityId) async {
     final response = await _apiClient.delete('/activities/$activityId');
     if (response.statusCode == 204 || response.statusCode == 200) return;
-    throw Exception('Không thể hủy hoạt động (${response.statusCode})');
+    throw Exception('Không thể xóa hoạt động (${response.statusCode})');
   }
 
   void dispose() => _apiClient.dispose();

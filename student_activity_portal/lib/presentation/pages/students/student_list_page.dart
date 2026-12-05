@@ -81,7 +81,7 @@ class _StudentListPageState extends State<StudentListPage> {
       builder: (dialogContext) => AlertDialog(
         title: const Text('Xác nhận xóa'),
         content: Text(
-          'Bạn có chắc chắn muốn vô hiệu hóa sinh viên '
+          'Bạn có chắc chắn muốn xóa sinh viên '
           '${student.fullName}?',
         ),
         actions: [
@@ -111,7 +111,7 @@ class _StudentListPageState extends State<StudentListPage> {
       SnackBar(
         content: Text(
           success
-              ? 'Đã vô hiệu hóa sinh viên ${student.fullName}.'
+              ? 'Đã xóa sinh viên ${student.fullName}.'
               : _studentProvider.errorMessage ?? 'Không thể xóa sinh viên.',
         ),
         backgroundColor: success ? Colors.green : Colors.red,

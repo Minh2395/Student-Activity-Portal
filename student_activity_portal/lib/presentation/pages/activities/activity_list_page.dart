@@ -49,8 +49,8 @@ class _ActivityListPageState extends State<ActivityListPage> {
     }
   }
 
-  void _openDetails(ActivityModel activity) {
-    Navigator.push(
+  Future<void> _openDetails(ActivityModel activity) async {
+    final deleted = await Navigator.push<bool>(
       context,
       MaterialPageRoute(
         builder: (_) => ActivityDetailPage(
@@ -59,6 +59,14 @@ class _ActivityListPageState extends State<ActivityListPage> {
         ),
       ),
     );
+    if (deleted == true && mounted) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text('Đã xóa hoạt động khỏi hệ thống.'),
+          backgroundColor: Colors.green,
+        ),
+      );
+    }
   }
 
   @override
@@ -101,6 +109,7 @@ class _ActivityListPageState extends State<ActivityListPage> {
         ],
       ),
       floatingActionButton: FloatingActionButton(
+        heroTag: 'add_activity_fab',
         onPressed: _openAddActivity,
         child: const Icon(Icons.add),
       ),

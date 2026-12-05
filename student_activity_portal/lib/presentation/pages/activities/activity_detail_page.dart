@@ -2,8 +2,8 @@ import 'package:flutter/material.dart';
 
 import '../../../business/providers/activity_provider.dart';
 import '../../../data/models/activity.dart';
-import '../../../data/models/student.dart';
-import '../../../data/repositories/student_repository.dart';
+import 'add_activity_page.dart';
+import 'student_search_register_page.dart';
 
 class ActivityDetailPage extends StatefulWidget {
   final ActivityModel activity;
@@ -20,59 +20,93 @@ class ActivityDetailPage extends StatefulWidget {
 }
 
 class _ActivityDetailPageState extends State<ActivityDetailPage> {
-  final _studentRepo = StudentRepository();
-  List<StudentModel> _students = [];
-  int? _selectedStudentId;
-  bool _isSubmitting = false;
+  late ActivityModel _activity;
 
   @override
   void initState() {
     super.initState();
-    _loadData();
+    _activity = widget.activity;
+    widget.activityProvider.loadRegistrations(activityId: _activity.activityId);
   }
 
-  @override
-  void dispose() {
-    _studentRepo.dispose();
-    super.dispose();
-  }
-
-  Future<void> _loadData() async {
-    await widget.activityProvider.loadRegistrations(
-      activityId: widget.activity.activityId,
-    );
-    try {
-      final list = await _studentRepo.getStudents();
-      if (!mounted) return;
-      setState(() {
-        _students = list;
-        if (list.isNotEmpty) {
-          _selectedStudentId = list.first.studentId;
-        }
-      });
-    } catch (_) {}
-  }
-
-  Future<void> _register() async {
-    if (_selectedStudentId == null) return;
-    setState(() => _isSubmitting = true);
-
-    final ok = await widget.activityProvider.registerStudent(
-      studentId: _selectedStudentId!,
-      activityId: widget.activity.activityId,
-    );
-
-    if (!mounted) return;
-    setState(() => _isSubmitting = false);
-
-    ScaffoldMessenger.of(context).showSnackBar(
-      SnackBar(
-        content: Text(
-          ok
-              ? 'Đăng ký tham gia thành công!'
-              : widget.activityProvider.errorMessage ?? 'Đăng ký thất bại.',
+  Future<void> _editActivity() async {
+    final updated = await Navigator.push<bool>(
+      context,
+      MaterialPageRoute(
+        builder: (_) => AddActivityPage(
+          activityProvider: widget.activityProvider,
+          activity: _activity,
         ),
-        backgroundColor: ok ? Colors.green : Colors.red,
+      ),
+    );
+    if (updated == true && mounted) {
+      final refreshed = widget.activityProvider.activities.firstWhere(
+        (a) => a.activityId == _activity.activityId,
+        orElse: () => _activity,
+      );
+      setState(() => _activity = refreshed);
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text('Cập nhật hoạt động thành công!'),
+          backgroundColor: Colors.green,
+        ),
+      );
+    }
+  }
+
+  Future<void> _deleteActivity() async {
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (dialogContext) => AlertDialog(
+        title: const Text('Xác nhận xóa'),
+        content: Text(
+          'Bạn có chắc chắn muốn xóa vĩnh viễn hoạt động "${_activity.activityName}"?',
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(dialogContext, false),
+            child: const Text('Hủy'),
+          ),
+          ElevatedButton(
+            style: ElevatedButton.styleFrom(
+              backgroundColor: Colors.red,
+              foregroundColor: Colors.white,
+            ),
+            onPressed: () => Navigator.pop(dialogContext, true),
+            child: const Text('Xóa'),
+          ),
+        ],
+      ),
+    );
+
+    if (confirmed != true || !mounted) return;
+    final ok = await widget.activityProvider.deleteActivity(
+      _activity.activityId,
+    );
+    if (!mounted) return;
+
+    if (ok) {
+      Navigator.pop(context, true);
+    } else {
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(
+            widget.activityProvider.errorMessage ?? 'Không thể xóa hoạt động.',
+          ),
+          backgroundColor: Colors.red,
+        ),
+      );
+    }
+  }
+
+  Future<void> _openStudentSearch() async {
+    await Navigator.push<bool>(
+      context,
+      MaterialPageRoute(
+        builder: (_) => StudentSearchRegisterPage(
+          activity: _activity,
+          activityProvider: widget.activityProvider,
+        ),
       ),
     );
   }
@@ -81,7 +115,7 @@ class _ActivityDetailPageState extends State<ActivityDetailPage> {
     final ok = await widget.activityProvider.updateRegistrationStatus(
       registrationId,
       status,
-      activityId: widget.activity.activityId,
+      activityId: _activity.activityId,
     );
     if (!mounted) return;
     ScaffoldMessenger.of(context).showSnackBar(
@@ -102,10 +136,24 @@ class _ActivityDetailPageState extends State<ActivityDetailPage> {
 
   @override
   Widget build(BuildContext context) {
-    final act = widget.activity;
+    final act = _activity;
 
     return Scaffold(
-      appBar: AppBar(title: Text(act.activityName)),
+      appBar: AppBar(
+        title: Text(act.activityName),
+        actions: [
+          IconButton(
+            tooltip: 'Sửa hoạt động',
+            icon: const Icon(Icons.edit),
+            onPressed: _editActivity,
+          ),
+          IconButton(
+            tooltip: 'Xóa hoạt động',
+            icon: const Icon(Icons.delete, color: Colors.red),
+            onPressed: _deleteActivity,
+          ),
+        ],
+      ),
       body: SingleChildScrollView(
         padding: const EdgeInsets.all(16),
         child: Column(
@@ -141,43 +189,14 @@ class _ActivityDetailPageState extends State<ActivityDetailPage> {
             ),
             const SizedBox(height: 16),
             const Divider(),
-            Text(
-              'Đăng ký tham gia',
-              style: Theme.of(context).textTheme.titleMedium,
-            ),
-            const SizedBox(height: 8),
-            if (_students.isEmpty)
-              const Text('Chưa có sinh viên để đăng ký.')
-            else
-              Row(
-                children: [
-                  Expanded(
-                    child: DropdownButtonFormField<int>(
-                      initialValue: _selectedStudentId,
-                      decoration: const InputDecoration(
-                        labelText: 'Chọn sinh viên',
-                        border: OutlineInputBorder(),
-                      ),
-                      items: _students
-                          .map(
-                            (s) => DropdownMenuItem(
-                              value: s.studentId,
-                              child: Text('${s.studentCode} - ${s.fullName}'),
-                            ),
-                          )
-                          .toList(),
-                      onChanged: (val) =>
-                          setState(() => _selectedStudentId = val),
-                    ),
-                  ),
-                  const SizedBox(width: 12),
-                  ElevatedButton.icon(
-                    onPressed: _isSubmitting ? null : _register,
-                    icon: const Icon(Icons.how_to_reg),
-                    label: Text(_isSubmitting ? '...' : 'Đăng ký'),
-                  ),
-                ],
+            SizedBox(
+              width: double.infinity,
+              child: ElevatedButton.icon(
+                onPressed: _openStudentSearch,
+                icon: const Icon(Icons.person_search),
+                label: const Text('Tìm & đăng ký sinh viên tham gia'),
               ),
+            ),
             const SizedBox(height: 20),
             Text(
               'Danh sách đăng ký',

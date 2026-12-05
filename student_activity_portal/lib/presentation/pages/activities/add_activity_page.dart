@@ -1,11 +1,17 @@
 import 'package:flutter/material.dart';
 
 import '../../../business/providers/activity_provider.dart';
+import '../../../data/models/activity.dart';
 
 class AddActivityPage extends StatefulWidget {
   final ActivityProvider activityProvider;
+  final ActivityModel? activity;
 
-  const AddActivityPage({super.key, required this.activityProvider});
+  const AddActivityPage({
+    super.key,
+    required this.activityProvider,
+    this.activity,
+  });
 
   @override
   State<AddActivityPage> createState() => _AddActivityPageState();
@@ -19,17 +25,33 @@ class _AddActivityPageState extends State<AddActivityPage> {
   final _maxCtrl = TextEditingController(text: '100');
 
   int? _categoryId;
+  String _status = 'Published';
   DateTime _startTime = DateTime.now().add(const Duration(days: 3));
   DateTime _endTime = DateTime.now().add(const Duration(days: 3, hours: 3));
   DateTime _deadline = DateTime.now().add(const Duration(days: 2));
   bool _isSaving = false;
 
+  bool get _isEditing => widget.activity != null;
+
   @override
   void initState() {
     super.initState();
-    final cats = widget.activityProvider.categories;
-    if (cats.isNotEmpty) {
-      _categoryId = cats.first.categoryId;
+    final existing = widget.activity;
+    if (existing != null) {
+      _categoryId = existing.categoryId;
+      _nameCtrl.text = existing.activityName;
+      _descCtrl.text = existing.description ?? '';
+      _locationCtrl.text = existing.location ?? '';
+      _maxCtrl.text = '${existing.maxParticipants}';
+      _startTime = existing.startTime;
+      _endTime = existing.endTime;
+      _deadline = existing.registrationDeadline;
+      _status = existing.status;
+    } else {
+      final cats = widget.activityProvider.categories;
+      if (cats.isNotEmpty) {
+        _categoryId = cats.first.categoryId;
+      }
     }
   }
 
@@ -63,17 +85,35 @@ class _AddActivityPageState extends State<AddActivityPage> {
     if (!_formKey.currentState!.validate() || _categoryId == null) return;
     setState(() => _isSaving = true);
 
-    final ok = await widget.activityProvider.createActivity(
-      categoryId: _categoryId!,
-      activityName: _nameCtrl.text.trim(),
-      description: _descCtrl.text.trim().isEmpty ? null : _descCtrl.text.trim(),
-      location:
-          _locationCtrl.text.trim().isEmpty ? null : _locationCtrl.text.trim(),
-      startTime: _startTime,
-      endTime: _endTime,
-      registrationDeadline: _deadline,
-      maxParticipants: int.tryParse(_maxCtrl.text.trim()) ?? 50,
-    );
+    final desc = _descCtrl.text.trim().isEmpty ? null : _descCtrl.text.trim();
+    final loc = _locationCtrl.text.trim().isEmpty
+        ? null
+        : _locationCtrl.text.trim();
+    final max = int.tryParse(_maxCtrl.text.trim()) ?? 50;
+
+    final ok = _isEditing
+        ? await widget.activityProvider.updateActivity(
+            activityId: widget.activity!.activityId,
+            categoryId: _categoryId!,
+            activityName: _nameCtrl.text.trim(),
+            description: desc,
+            location: loc,
+            startTime: _startTime,
+            endTime: _endTime,
+            registrationDeadline: _deadline,
+            maxParticipants: max,
+            status: _status,
+          )
+        : await widget.activityProvider.createActivity(
+            categoryId: _categoryId!,
+            activityName: _nameCtrl.text.trim(),
+            description: desc,
+            location: loc,
+            startTime: _startTime,
+            endTime: _endTime,
+            registrationDeadline: _deadline,
+            maxParticipants: max,
+          );
 
     if (!mounted) return;
     setState(() => _isSaving = false);
@@ -84,7 +124,7 @@ class _AddActivityPageState extends State<AddActivityPage> {
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
           content: Text(
-            widget.activityProvider.errorMessage ?? 'Không thể tạo hoạt động.',
+            widget.activityProvider.errorMessage ?? 'Không thể lưu hoạt động.',
           ),
           backgroundColor: Colors.red,
         ),
@@ -100,7 +140,9 @@ class _AddActivityPageState extends State<AddActivityPage> {
     final categories = widget.activityProvider.categories;
 
     return Scaffold(
-      appBar: AppBar(title: const Text('Thêm hoạt động mới')),
+      appBar: AppBar(
+        title: Text(_isEditing ? 'Cập nhật hoạt động' : 'Thêm hoạt động mới'),
+      ),
       body: Padding(
         padding: const EdgeInsets.all(16),
         child: Form(
@@ -141,6 +183,32 @@ class _AddActivityPageState extends State<AddActivityPage> {
                 decoration: const InputDecoration(labelText: 'Số lượng tối đa'),
               ),
               const SizedBox(height: 12),
+              if (_isEditing) ...[
+                DropdownButtonFormField<String>(
+                  initialValue: _status,
+                  decoration: const InputDecoration(labelText: 'Trạng thái'),
+                  items: const [
+                    DropdownMenuItem(value: 'Draft', child: Text('Draft')),
+                    DropdownMenuItem(
+                      value: 'Published',
+                      child: Text('Published'),
+                    ),
+                    DropdownMenuItem(value: 'Ongoing', child: Text('Ongoing')),
+                    DropdownMenuItem(
+                      value: 'Completed',
+                      child: Text('Completed'),
+                    ),
+                    DropdownMenuItem(
+                      value: 'Cancelled',
+                      child: Text('Cancelled'),
+                    ),
+                  ],
+                  onChanged: (val) {
+                    if (val != null) setState(() => _status = val);
+                  },
+                ),
+                const SizedBox(height: 12),
+              ],
               TextFormField(
                 controller: _descCtrl,
                 decoration: const InputDecoration(labelText: 'Mô tả'),
@@ -169,7 +237,11 @@ class _AddActivityPageState extends State<AddActivityPage> {
               const SizedBox(height: 20),
               ElevatedButton(
                 onPressed: _isSaving ? null : _submit,
-                child: Text(_isSaving ? 'Đang lưu...' : 'Tạo hoạt động'),
+                child: Text(
+                  _isSaving
+                      ? 'Đang lưu...'
+                      : (_isEditing ? 'Lưu thay đổi' : 'Tạo hoạt động'),
+                ),
               ),
             ],
           ),
