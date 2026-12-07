@@ -1,3 +1,4 @@
+import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:student_activity_portal/data/datasources/remote/api_config.dart';
 import 'package:student_activity_portal/data/models/activity.dart';
@@ -46,6 +47,8 @@ void main() {
     WidgetTester tester,
   ) async {
     await tester.pumpWidget(const StudentActivityPortalApp());
+    await tester.tap(find.byIcon(Icons.menu));
+    await tester.pumpAndSettle();
     expect(find.text('Hoạt động'), findsOneWidget);
     expect(find.text('Sinh viên'), findsOneWidget);
   });

@@ -8,7 +8,9 @@ import 'add_activity_page.dart';
 import 'registration_list_page.dart';
 
 class ActivityListPage extends StatefulWidget {
-  const ActivityListPage({super.key});
+  final VoidCallback? onOpenDrawer;
+
+  const ActivityListPage({super.key, this.onOpenDrawer});
 
   @override
   State<ActivityListPage> createState() => _ActivityListPageState();
@@ -65,6 +67,13 @@ class _ActivityListPageState extends State<ActivityListPage> {
   Widget build(BuildContext context) {
     return Scaffold(
       appBar: AppBar(
+        leading: widget.onOpenDrawer != null
+            ? IconButton(
+                tooltip: 'Menu',
+                icon: const Icon(Icons.menu),
+                onPressed: widget.onOpenDrawer,
+              )
+            : null,
         title: const Text('Hoạt động Khoa CNTT'),
         actions: [
           IconButton(

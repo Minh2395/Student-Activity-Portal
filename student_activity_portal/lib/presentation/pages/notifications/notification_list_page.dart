@@ -6,8 +6,13 @@ import 'add_notification_page.dart';
 
 class NotificationListPage extends StatefulWidget {
   final NotificationProvider? notificationProvider;
+  final VoidCallback? onOpenDrawer;
 
-  const NotificationListPage({super.key, this.notificationProvider});
+  const NotificationListPage({
+    super.key,
+    this.notificationProvider,
+    this.onOpenDrawer,
+  });
 
   @override
   State<NotificationListPage> createState() => _NotificationListPageState();
@@ -137,6 +142,13 @@ class _NotificationListPageState extends State<NotificationListPage> {
   Widget build(BuildContext context) {
     return Scaffold(
       appBar: AppBar(
+        leading: widget.onOpenDrawer != null
+            ? IconButton(
+                tooltip: 'Menu',
+                icon: const Icon(Icons.menu),
+                onPressed: widget.onOpenDrawer,
+              )
+            : null,
         title: const Text('Thông báo Khoa CNTT'),
         actions: [
           IconButton(

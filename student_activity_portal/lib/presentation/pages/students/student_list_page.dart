@@ -6,7 +6,9 @@ import 'add_student_page.dart';
 import 'edit_student_page.dart';
 
 class StudentListPage extends StatefulWidget {
-  const StudentListPage({super.key});
+  final VoidCallback? onOpenDrawer;
+
+  const StudentListPage({super.key, this.onOpenDrawer});
 
   @override
   State<StudentListPage> createState() => _StudentListPageState();
@@ -123,6 +125,13 @@ class _StudentListPageState extends State<StudentListPage> {
   Widget build(BuildContext context) {
     return Scaffold(
       appBar: AppBar(
+        leading: widget.onOpenDrawer != null
+            ? IconButton(
+                tooltip: 'Menu',
+                icon: const Icon(Icons.menu),
+                onPressed: widget.onOpenDrawer,
+              )
+            : null,
         title: const Text('Danh sách sinh viên'),
         centerTitle: true,
       ),
