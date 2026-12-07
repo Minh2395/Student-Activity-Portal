@@ -165,11 +165,49 @@ class ActivityProvider extends ChangeNotifier {
     }
   }
 
-  Future<bool> cancelActivity(int activityId) async {
+  Future<bool> updateActivity({
+    required int activityId,
+    required int categoryId,
+    required String activityName,
+    String? description,
+    String? location,
+    required DateTime startTime,
+    required DateTime endTime,
+    required DateTime registrationDeadline,
+    required int maxParticipants,
+    String status = 'Published',
+  }) async {
     _errorMessage = null;
     try {
-      await _activityRepo.cancelActivity(activityId);
-      await loadActivities();
+      final updated = await _activityRepo.updateActivity(
+        activityId: activityId,
+        categoryId: categoryId,
+        activityName: activityName,
+        description: description,
+        location: location,
+        startTime: startTime,
+        endTime: endTime,
+        registrationDeadline: registrationDeadline,
+        maxParticipants: maxParticipants,
+        status: status,
+      );
+      final idx = _activities.indexWhere((a) => a.activityId == activityId);
+      if (idx != -1) _activities[idx] = updated;
+      notifyListeners();
+      return true;
+    } catch (e) {
+      _errorMessage = e.toString();
+      notifyListeners();
+      return false;
+    }
+  }
+
+  Future<bool> deleteActivity(int activityId) async {
+    _errorMessage = null;
+    try {
+      await _activityRepo.deleteActivity(activityId);
+      _activities.removeWhere((a) => a.activityId == activityId);
+      notifyListeners();
       return true;
     } catch (e) {
       _errorMessage = e.toString();
