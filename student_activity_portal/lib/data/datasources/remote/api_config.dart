@@ -1,12 +1,17 @@
+import 'package:flutter/foundation.dart';
+
 class ApiConfig {
   ApiConfig._();
 
-  // Android Emulator
-  // static const String baseUrl = "http://10.0.2.2:5157/api"; // chạy dotnet run để kiểm tra port rồi thay ở 5157
+  static const String _envBaseUrl = String.fromEnvironment('API_BASE_URL');
 
-  // Windows Desktop
-  static const String baseUrl = "http://localhost:5157/api";
-
-  // Điện thoại thật
-  // static const String baseUrl = "http://192.168.1.10:5000/api";
+  static String get baseUrl {
+    if (_envBaseUrl.isNotEmpty) {
+      return _envBaseUrl;
+    }
+    if (!kIsWeb && defaultTargetPlatform == TargetPlatform.android) {
+      return 'http://10.0.2.2:5157/api';
+    }
+    return 'http://localhost:5157/api';
+  }
 }
