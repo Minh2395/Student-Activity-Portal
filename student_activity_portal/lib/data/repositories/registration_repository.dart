@@ -10,6 +10,33 @@ class RegistrationRepository {
   RegistrationRepository({ApiClient? apiClient})
     : _apiClient = apiClient ?? ApiClient(baseUrl: ApiConfig.baseUrl);
 
+  String _extractErrorMessage(String rawBody, int statusCode) {
+    final trimmed = rawBody.trim();
+    if (trimmed.isEmpty) {
+      if (statusCode == 401) {
+        return 'Phiên đăng nhập đã hết hạn. Vui lòng đăng nhập lại (401).';
+      }
+      if (statusCode == 403) {
+        return 'Bạn không có quyền thực hiện thao tác này (403).';
+      }
+      return 'Đăng ký thất bại (mã lỗi $statusCode).';
+    }
+
+    try {
+      final decoded = jsonDecode(trimmed);
+      if (decoded is Map && decoded['message'] != null) {
+        return decoded['message'].toString();
+      }
+      if (decoded is Map && decoded['title'] != null) {
+        return decoded['title'].toString();
+      }
+    } catch (_) {
+      // Body không phải JSON hợp lệ
+    }
+
+    return trimmed;
+  }
+
   Future<List<RegistrationModel>> getRegistrations({
     int? studentId,
     int? activityId,
@@ -23,7 +50,9 @@ class RegistrationRepository {
       queryParameters: params.isEmpty ? null : params,
     );
     if (response.statusCode == 200) {
-      final List<dynamic> data = jsonDecode(utf8.decode(response.bodyBytes));
+      final raw = utf8.decode(response.bodyBytes).trim();
+      if (raw.isEmpty) return [];
+      final List<dynamic> data = jsonDecode(raw);
       return data
           .map((e) => RegistrationModel.fromJson(e as Map<String, dynamic>))
           .toList();
@@ -39,13 +68,35 @@ class RegistrationRepository {
       '/registrations',
       body: {'studentId': studentId, 'activityId': activityId},
     );
+    final raw = utf8.decode(response.bodyBytes);
     if (response.statusCode == 200 || response.statusCode == 201) {
       return RegistrationModel.fromJson(
-        jsonDecode(utf8.decode(response.bodyBytes)) as Map<String, dynamic>,
+        jsonDecode(raw) as Map<String, dynamic>,
       );
     }
-    final body = jsonDecode(utf8.decode(response.bodyBytes));
-    throw Exception(body['message'] ?? 'Đăng ký thất bại');
+    throw Exception(_extractErrorMessage(raw, response.statusCode));
+  }
+
+  Future<RegistrationModel> registerForCurrentUser({
+    required int activityId,
+    int? userId,
+  }) async {
+    final body = <String, dynamic>{'activityId': activityId};
+    if (userId != null) {
+      body['userId'] = userId;
+    }
+
+    final response = await _apiClient.post(
+      '/registrations/me',
+      body: body,
+    );
+    final raw = utf8.decode(response.bodyBytes);
+    if (response.statusCode == 200 || response.statusCode == 201) {
+      return RegistrationModel.fromJson(
+        jsonDecode(raw) as Map<String, dynamic>,
+      );
+    }
+    throw Exception(_extractErrorMessage(raw, response.statusCode));
   }
 
   Future<RegistrationModel> updateStatus({
@@ -56,12 +107,13 @@ class RegistrationRepository {
       '/registrations/$registrationId/status',
       body: {'status': status},
     );
+    final raw = utf8.decode(response.bodyBytes);
     if (response.statusCode == 200) {
       return RegistrationModel.fromJson(
-        jsonDecode(utf8.decode(response.bodyBytes)) as Map<String, dynamic>,
+        jsonDecode(raw) as Map<String, dynamic>,
       );
     }
-    throw Exception('Không thể cập nhật trạng thái (${response.statusCode})');
+    throw Exception(_extractErrorMessage(raw, response.statusCode));
   }
 
   Future<void> deleteRegistration(int registrationId) async {

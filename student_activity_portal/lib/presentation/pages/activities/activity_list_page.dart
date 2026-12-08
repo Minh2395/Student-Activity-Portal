@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../../../business/providers/activity_provider.dart';
+import '../../../business/providers/auth_provider.dart';
 import '../../../data/models/activity.dart';
 import '../../widgets/activity_image_view.dart';
 import 'activity_category_page.dart';
@@ -34,6 +35,8 @@ class _ActivityListPageState extends State<ActivityListPage> {
   }
 
   Future<void> _openAddActivity() async {
+    if (!AuthProvider.instance.isAdmin) return;
+
     final created = await Navigator.push<bool>(
       context,
       MaterialPageRoute(
@@ -72,88 +75,99 @@ class _ActivityListPageState extends State<ActivityListPage> {
 
   @override
   Widget build(BuildContext context) {
-    return Scaffold(
-      appBar: AppBar(
-        title: const Text('Hoạt động Khoa CNTT'),
-        actions: [
-          IconButton(
-            tooltip: 'Danh mục hoạt động',
-            icon: const Icon(Icons.category),
-            onPressed: () {
-              Navigator.push(
-                context,
-                MaterialPageRoute(
-                  builder: (_) =>
-                      ActivityCategoryPage(activityProvider: _provider),
-                ),
-              );
-            },
+    return AnimatedBuilder(
+      animation: AuthProvider.instance,
+      builder: (context, _) {
+        final isAdmin = AuthProvider.instance.isAdmin;
+
+        return Scaffold(
+          appBar: AppBar(
+            title: const Text('Hoạt động Khoa CNTT'),
+            actions: [
+              IconButton(
+                tooltip: 'Danh mục hoạt động',
+                icon: const Icon(Icons.category),
+                onPressed: () {
+                  Navigator.push(
+                    context,
+                    MaterialPageRoute(
+                      builder: (_) =>
+                          ActivityCategoryPage(activityProvider: _provider),
+                    ),
+                  );
+                },
+              ),
+              IconButton(
+                tooltip: 'Quản lý đăng ký',
+                icon: const Icon(Icons.assignment_turned_in),
+                onPressed: () {
+                  Navigator.push(
+                    context,
+                    MaterialPageRoute(
+                      builder: (_) =>
+                          RegistrationListPage(activityProvider: _provider),
+                    ),
+                  );
+                },
+              ),
+              IconButton(
+                tooltip: 'Làm mới',
+                icon: const Icon(Icons.refresh),
+                onPressed: () => _provider.loadInitial(),
+              ),
+            ],
           ),
-          IconButton(
-            tooltip: 'Quản lý đăng ký',
-            icon: const Icon(Icons.assignment_turned_in),
-            onPressed: () {
-              Navigator.push(
-                context,
-                MaterialPageRoute(
-                  builder: (_) =>
-                      RegistrationListPage(activityProvider: _provider),
-                ),
-              );
-            },
-          ),
-          IconButton(
-            tooltip: 'Làm mới',
-            icon: const Icon(Icons.refresh),
-            onPressed: () => _provider.loadInitial(),
-          ),
-        ],
-      ),
-      floatingActionButton: FloatingActionButton(
-        heroTag: 'add_activity_fab',
-        onPressed: _openAddActivity,
-        child: const Icon(Icons.add),
-      ),
-      body: AnimatedBuilder(
-        animation: _provider,
-        builder: (context, _) {
-          return Column(
-            children: [
-              if (_provider.categories.isNotEmpty)
-                Scrollbar(
-                  controller: _categoryScrollController,
-                  thumbVisibility: true,
-                  child: SingleChildScrollView(
-                    controller: _categoryScrollController,
-                    scrollDirection: Axis.horizontal,
-                    padding: const EdgeInsets.fromLTRB(12, 8, 12, 12),
-                    child: Wrap(
-                    spacing: 8,
-                    children: [
-                      FilterChip(
-                        label: const Text('Tất cả'),
-                        selected: _provider.selectedCategoryId == null,
-                        onSelected: (_) => _provider.selectCategory(null),
-                      ),
-                      ..._provider.categories.map(
-                        (cat) => FilterChip(
-                          label: Text(cat.categoryName),
-                          selected:
-                              _provider.selectedCategoryId == cat.categoryId,
-                          onSelected: (selected) => _provider.selectCategory(
-                            selected ? cat.categoryId : null,
-                          ),
+          floatingActionButton: isAdmin
+              ? FloatingActionButton(
+                  heroTag: 'add_activity_fab',
+                  onPressed: _openAddActivity,
+                  child: const Icon(Icons.add),
+                )
+              : null,
+          body: AnimatedBuilder(
+            animation: _provider,
+            builder: (context, _) {
+              return Column(
+                children: [
+                  if (_provider.categories.isNotEmpty)
+                    Scrollbar(
+                      controller: _categoryScrollController,
+                      thumbVisibility: true,
+                      child: SingleChildScrollView(
+                        controller: _categoryScrollController,
+                        scrollDirection: Axis.horizontal,
+                        padding: const EdgeInsets.fromLTRB(12, 8, 12, 12),
+                        child: Wrap(
+                          spacing: 8,
+                          children: [
+                            FilterChip(
+                              label: const Text('Tất cả'),
+                              selected: _provider.selectedCategoryId == null,
+                              onSelected: (_) => _provider.selectCategory(null),
+                            ),
+                            ..._provider.categories.map(
+                              (cat) => FilterChip(
+                                label: Text(cat.categoryName),
+                                selected:
+                                    _provider.selectedCategoryId ==
+                                    cat.categoryId,
+                                onSelected: (selected) =>
+                                    _provider.selectCategory(
+                                      selected ? cat.categoryId : null,
+                                    ),
+                              ),
+                            ),
+                          ],
                         ),
                       ),
-                    ],
-                  ),
-                ),
-              ),
-              Expanded(child: _buildBody()),
-            ],
-          );
-        },
-      ),
+                    ),
+                  Expanded(child: _buildBody()),
+                ],
+              );
+            },
+          ),
+        );
+      },
     );
   }
 

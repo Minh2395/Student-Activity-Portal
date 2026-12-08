@@ -1,5 +1,4 @@
-
-using Microsoft.AspNetCore.Identity;
+using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
 using StudentActivityPortal.Api.Data;
@@ -10,10 +9,10 @@ namespace StudentActivityPortal.Api.Controllers;
 
 [ApiController]
 [Route("api/[controller]")]
+[Authorize(Roles = "Admin")]
 public class StudentsController : ControllerBase
 {
     private readonly ApplicationDbContext _context;
-    private readonly PasswordHasher<User> _passwordHasher = new();
 
     public StudentsController(ApplicationDbContext context)
     {
@@ -85,43 +84,44 @@ public class StudentsController : ControllerBase
     public async Task<ActionResult<StudentResponseDto>> CreateStudent(
         [FromBody] CreateStudentDto dto)
     {
-        if (await _context.Users.AnyAsync(u => u.Username == dto.Username))
+        var username = dto.Username.Trim();
+        var email = dto.Email.Trim();
+        var studentCode = dto.StudentCode.Trim();
+
+        if (await _context.Users.AnyAsync(u => u.Username == username))
         {
             return Conflict(new { message = "Username đã tồn tại." });
         }
 
-        if (await _context.Users.AnyAsync(u => u.Email == dto.Email))
+        if (await _context.Users.AnyAsync(u => u.Email == email))
         {
             return Conflict(new { message = "Email đã tồn tại." });
         }
 
         if (await _context.Students.AnyAsync(
-            s => s.StudentCode == dto.StudentCode))
+            s => s.StudentCode == studentCode))
         {
             return Conflict(new { message = "Mã sinh viên đã tồn tại." });
         }
 
         var user = new User
         {
-            Username = dto.Username,
-            Email = dto.Email,
-            FullName = dto.FullName,
-            PhoneNumber = dto.PhoneNumber,
+            Username = username,
+            Email = email,
+            FullName = dto.FullName.Trim(),
+            PhoneNumber = dto.PhoneNumber?.Trim(),
             Role = "Student",
-            IsActive = true
+            IsActive = true,
+            CreatedAt = DateTime.UtcNow,
+            PasswordHash = BCrypt.Net.BCrypt.HashPassword(dto.Password)
         };
-
-        user.PasswordHash = _passwordHasher.HashPassword(
-            user,
-            dto.Password
-        );
 
         var student = new Student
         {
             User = user,
-            StudentCode = dto.StudentCode,
-            ClassName = dto.ClassName,
-            Major = dto.Major
+            StudentCode = studentCode,
+            ClassName = dto.ClassName?.Trim(),
+            Major = dto.Major?.Trim()
         };
 
         _context.Students.Add(student);
@@ -167,8 +167,9 @@ public class StudentsController : ControllerBase
             });
         }
 
+        var email = dto.Email.Trim();
         bool emailExists = await _context.Users.AnyAsync(
-            u => u.Email == dto.Email &&
+            u => u.Email == email &&
                  u.UserId != student.UserId
         );
 
@@ -180,12 +181,12 @@ public class StudentsController : ControllerBase
             });
         }
 
-        student.User.Email = dto.Email;
-        student.User.FullName = dto.FullName;
-        student.User.PhoneNumber = dto.PhoneNumber;
+        student.User.Email = email;
+        student.User.FullName = dto.FullName.Trim();
+        student.User.PhoneNumber = dto.PhoneNumber?.Trim();
 
-        student.ClassName = dto.ClassName;
-        student.Major = dto.Major;
+        student.ClassName = dto.ClassName?.Trim();
+        student.Major = dto.Major?.Trim();
 
         await _context.SaveChangesAsync();
 

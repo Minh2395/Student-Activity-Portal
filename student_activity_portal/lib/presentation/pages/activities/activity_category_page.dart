@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../../../business/providers/activity_provider.dart';
+import '../../../business/providers/auth_provider.dart';
 import '../../../data/models/activity_category.dart';
 
 class ActivityCategoryPage extends StatefulWidget {
@@ -14,6 +15,8 @@ class ActivityCategoryPage extends StatefulWidget {
 
 class _ActivityCategoryPageState extends State<ActivityCategoryPage> {
   Future<void> _showCategoryDialog({ActivityCategoryModel? existing}) async {
+    if (!AuthProvider.instance.isAdmin) return;
+
     final nameCtrl = TextEditingController(text: existing?.categoryName ?? '');
     final descCtrl = TextEditingController(text: existing?.description ?? '');
 
@@ -51,19 +54,23 @@ class _ActivityCategoryPageState extends State<ActivityCategoryPage> {
       ),
     );
 
-    if (saved != true || !mounted) return;
     final name = nameCtrl.text.trim();
+    final desc = descCtrl.text.trim();
+    nameCtrl.dispose();
+    descCtrl.dispose();
+
+    if (saved != true || !mounted) return;
     if (name.isEmpty) return;
 
     final ok = existing == null
         ? await widget.activityProvider.createCategory(
             name,
-            descCtrl.text.trim().isEmpty ? null : descCtrl.text.trim(),
+            desc.isEmpty ? null : desc,
           )
         : await widget.activityProvider.updateCategory(
             existing.categoryId,
             name,
-            descCtrl.text.trim().isEmpty ? null : descCtrl.text.trim(),
+            desc.isEmpty ? null : desc,
           );
 
     if (!mounted) return;
@@ -80,6 +87,8 @@ class _ActivityCategoryPageState extends State<ActivityCategoryPage> {
   }
 
   Future<void> _deleteCategory(ActivityCategoryModel category) async {
+    if (!AuthProvider.instance.isAdmin) return;
+
     final ok = await widget.activityProvider.deleteCategory(
       category.categoryId,
     );
@@ -98,52 +107,67 @@ class _ActivityCategoryPageState extends State<ActivityCategoryPage> {
 
   @override
   Widget build(BuildContext context) {
-    return Scaffold(
-      appBar: AppBar(title: const Text('Danh mục hoạt động')),
-      floatingActionButton: FloatingActionButton(
-        heroTag: 'add_category_fab',
-        onPressed: () => _showCategoryDialog(),
-        child: const Icon(Icons.add),
-      ),
-      body: AnimatedBuilder(
-        animation: widget.activityProvider,
-        builder: (context, _) {
-          final categories = widget.activityProvider.categories;
-          if (categories.isEmpty) {
-            return const Center(child: Text('Chưa có danh mục nào.'));
-          }
-          return ListView.separated(
-            padding: const EdgeInsets.all(12),
-            itemCount: categories.length,
-            separatorBuilder: (_, _) => const SizedBox(height: 8),
-            itemBuilder: (context, index) {
-              final item = categories[index];
-              return Card(
-                child: ListTile(
-                  leading: const Icon(Icons.category, color: Colors.blue),
-                  title: Text(item.categoryName),
-                  subtitle: item.description != null
-                      ? Text(item.description!)
-                      : null,
-                  trailing: Row(
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      IconButton(
-                        icon: const Icon(Icons.edit),
-                        onPressed: () => _showCategoryDialog(existing: item),
-                      ),
-                      IconButton(
-                        icon: const Icon(Icons.delete, color: Colors.red),
-                        onPressed: () => _deleteCategory(item),
-                      ),
-                    ],
-                  ),
-                ),
+    return AnimatedBuilder(
+      animation: AuthProvider.instance,
+      builder: (context, _) {
+        final isAdmin = AuthProvider.instance.isAdmin;
+
+        return Scaffold(
+          appBar: AppBar(title: const Text('Danh mục hoạt động')),
+          floatingActionButton: isAdmin
+              ? FloatingActionButton(
+                  heroTag: 'add_category_fab',
+                  onPressed: () => _showCategoryDialog(),
+                  child: const Icon(Icons.add),
+                )
+              : null,
+          body: AnimatedBuilder(
+            animation: widget.activityProvider,
+            builder: (context, _) {
+              final categories = widget.activityProvider.categories;
+              if (categories.isEmpty) {
+                return const Center(child: Text('Chưa có danh mục nào.'));
+              }
+              return ListView.separated(
+                padding: const EdgeInsets.all(12),
+                itemCount: categories.length,
+                separatorBuilder: (_, _) => const SizedBox(height: 8),
+                itemBuilder: (context, index) {
+                  final item = categories[index];
+                  return Card(
+                    child: ListTile(
+                      leading: const Icon(Icons.category, color: Colors.blue),
+                      title: Text(item.categoryName),
+                      subtitle: item.description != null
+                          ? Text(item.description!)
+                          : null,
+                      trailing: isAdmin
+                          ? Row(
+                              mainAxisSize: MainAxisSize.min,
+                              children: [
+                                IconButton(
+                                  icon: const Icon(Icons.edit),
+                                  onPressed: () =>
+                                      _showCategoryDialog(existing: item),
+                                ),
+                                IconButton(
+                                  icon: const Icon(
+                                    Icons.delete,
+                                    color: Colors.red,
+                                  ),
+                                  onPressed: () => _deleteCategory(item),
+                                ),
+                              ],
+                            )
+                          : null,
+                    ),
+                  );
+                },
               );
             },
-          );
-        },
-      ),
+          ),
+        );
+      },
     );
   }
 }

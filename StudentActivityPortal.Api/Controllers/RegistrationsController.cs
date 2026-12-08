@@ -1,3 +1,5 @@
+using System.Security.Claims;
+using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
 using StudentActivityPortal.Api.Data;
@@ -6,8 +8,15 @@ using StudentActivityPortal.Api.Models.Entities;
 
 namespace StudentActivityPortal.Api.Controllers;
 
+public class RegisterCurrentUserDto
+{
+    public int ActivityId { get; set; }
+    public int? UserId { get; set; }
+}
+
 [ApiController]
 [Route("api/[controller]")]
+[Authorize]
 public class RegistrationsController : ControllerBase
 {
     private readonly ApplicationDbContext _context;
@@ -113,7 +122,100 @@ public class RegistrationsController : ControllerBase
         return Ok(response);
     }
 
+    [HttpPost("me")]
+    public async Task<ActionResult<RegistrationResponseDto>> CreateRegistrationForCurrentUser(
+        [FromBody] RegisterCurrentUserDto dto)
+    {
+        var activity = await _context.Activities.FindAsync(dto.ActivityId);
+        if (activity == null)
+        {
+            return NotFound(new { message = "Không tìm thấy hoạt động." });
+        }
+
+        var userIdClaim =
+            User.FindFirstValue(ClaimTypes.NameIdentifier) ??
+            User.FindFirstValue("sub") ??
+            User.FindFirstValue("userId");
+
+        int? resolvedUserId = int.TryParse(userIdClaim, out var claimUserId)
+            ? claimUserId
+            : dto.UserId;
+
+        if (!resolvedUserId.HasValue)
+        {
+            return Unauthorized(new { message = "Không xác định được tài khoản đang đăng nhập." });
+        }
+
+        var student = await _context.Students
+            .FirstOrDefaultAsync(s => s.UserId == resolvedUserId.Value);
+
+        if (student == null)
+        {
+            var user = await _context.Users.FindAsync(resolvedUserId.Value);
+            if (user == null)
+            {
+                return NotFound(new { message = "Không tìm thấy tài khoản người dùng." });
+            }
+
+            student = new Student
+            {
+                UserId = user.UserId,
+                StudentCode = $"SV{user.UserId:D5}"
+            };
+            _context.Students.Add(student);
+            await _context.SaveChangesAsync();
+        }
+
+        var exists = await _context.Registrations.AnyAsync(
+            r => r.StudentId == student.StudentId
+                && r.ActivityId == dto.ActivityId
+                && r.Status != "Cancelled");
+        if (exists)
+        {
+            return Conflict(new { message = "Bạn đã đăng ký hoạt động này." });
+        }
+
+        var activeCount = await _context.Registrations.CountAsync(
+            r => r.ActivityId == dto.ActivityId
+                && r.Status != "Cancelled"
+                && r.Status != "Rejected");
+        if (activeCount >= activity.MaxParticipants)
+        {
+            return BadRequest(new { message = "Hoạt động đã đủ số lượng tham gia." });
+        }
+
+        var registration = new Registration
+        {
+            StudentId = student.StudentId,
+            ActivityId = dto.ActivityId,
+            RegisteredAt = DateTime.UtcNow,
+            Status = "Pending"
+        };
+
+        _context.Registrations.Add(registration);
+        await _context.SaveChangesAsync();
+
+        var response = await _context.Registrations
+            .AsNoTracking()
+            .Where(r => r.RegistrationId == registration.RegistrationId)
+            .Select(r => new RegistrationResponseDto
+            {
+                RegistrationId = r.RegistrationId,
+                StudentId = r.StudentId,
+                StudentCode = r.Student.StudentCode,
+                StudentName = r.Student.User.FullName,
+                ActivityId = r.ActivityId,
+                ActivityName = r.Activity.ActivityName,
+                RegisteredAt = r.RegisteredAt,
+                Status = r.Status
+            })
+            .FirstAsync();
+
+        return Ok(response);
+    }
+
     [HttpPut("{id:int}/status")]
+    [Authorize(Roles = "Admin")]
     public async Task<ActionResult<RegistrationResponseDto>> UpdateStatus(
         int id,
         [FromBody] UpdateRegistrationStatusDto dto)
