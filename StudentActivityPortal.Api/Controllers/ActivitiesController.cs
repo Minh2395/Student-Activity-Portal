@@ -1,3 +1,4 @@
+using System.Security.Claims;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
@@ -98,10 +99,15 @@ public class ActivitiesController : ControllerBase
             return BadRequest(new { message = "Danh mục không tồn tại." });
         }
 
-        var organizerId = dto.OrganizerId ?? await _context.Users
-            .OrderBy(u => u.UserId)
-            .Select(u => u.UserId)
-            .FirstOrDefaultAsync();
+        var claimUserIdStr = User.FindFirstValue(ClaimTypes.NameIdentifier);
+        int? tokenUserId = int.TryParse(claimUserIdStr, out var parsedId) ? parsedId : null;
+
+        var organizerId = dto.OrganizerId
+            ?? tokenUserId
+            ?? await _context.Users
+                .OrderBy(u => u.UserId)
+                .Select(u => u.UserId)
+                .FirstOrDefaultAsync();
 
         if (organizerId == 0)
         {

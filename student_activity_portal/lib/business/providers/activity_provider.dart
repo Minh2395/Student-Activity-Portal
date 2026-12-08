@@ -212,6 +212,26 @@ class ActivityProvider extends ChangeNotifier {
     }
   }
 
+  Future<bool> registerCurrentStudent({
+    required int activityId,
+    int? userId,
+  }) async {
+    _errorMessage = null;
+    try {
+      final created = await _registrationRepo.registerForCurrentUser(
+        activityId: activityId,
+        userId: userId,
+      );
+      _registrations.insert(0, created);
+      await loadActivities();
+      return true;
+    } catch (e) {
+      _errorMessage = e.toString().replaceFirst('Exception: ', '');
+      notifyListeners();
+      return false;
+    }
+  }
+
   Future<bool> updateRegistrationStatus(
     int registrationId,
     String status, {

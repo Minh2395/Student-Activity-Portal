@@ -15,7 +15,15 @@ builder.Services.AddDbContext<ApplicationDbContext>(options =>
 
 // 2. Register JWT Authentication
 var jwtSettings = builder.Configuration.GetSection("Jwt");
-var key = Encoding.UTF8.GetBytes(jwtSettings["Key"]!);
+var jwtKey = jwtSettings["Key"];
+if (string.IsNullOrWhiteSpace(jwtKey) || Encoding.UTF8.GetByteCount(jwtKey) < 32)
+{
+    throw new InvalidOperationException("Cấu hình Jwt:Key phải có tối thiểu 32 bytes (khoảng 32 ký tự trở lên).");
+}
+
+var key = Encoding.UTF8.GetBytes(jwtKey);
+var validIssuer = jwtSettings["Issuer"] ?? throw new InvalidOperationException("Thiếu cấu hình Jwt:Issuer.");
+var validAudience = jwtSettings["Audience"] ?? throw new InvalidOperationException("Thiếu cấu hình Jwt:Audience.");
 
 builder.Services.AddAuthentication(options =>
 {
@@ -24,15 +32,18 @@ builder.Services.AddAuthentication(options =>
 })
 .AddJwtBearer(options =>
 {
+    options.RequireHttpsMetadata = !builder.Environment.IsDevelopment();
+    options.SaveToken = true;
     options.TokenValidationParameters = new TokenValidationParameters
     {
         ValidateIssuer = true,
         ValidateAudience = true,
         ValidateLifetime = true,
         ValidateIssuerSigningKey = true,
-        ValidIssuer = jwtSettings["Issuer"],
-        ValidAudience = jwtSettings["Audience"],
-        IssuerSigningKey = new SymmetricSecurityKey(key)
+        ValidIssuer = validIssuer,
+        ValidAudience = validAudience,
+        IssuerSigningKey = new SymmetricSecurityKey(key),
+        ClockSkew = TimeSpan.Zero
     };
 });
 

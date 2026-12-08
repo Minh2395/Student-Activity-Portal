@@ -1,3 +1,4 @@
+using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
 using StudentActivityPortal.Api.Data;
@@ -8,6 +9,7 @@ namespace StudentActivityPortal.Api.Controllers;
 
 [ApiController]
 [Route("api/[controller]")]
+[Authorize]
 public class ActivityCategoriesController : ControllerBase
 {
     private readonly ApplicationDbContext _context;
@@ -57,6 +59,7 @@ public class ActivityCategoriesController : ControllerBase
     }
 
     [HttpPost]
+    [Authorize(Roles = "Admin")]
     public async Task<ActionResult<ActivityCategoryResponseDto>> CreateCategory(
         [FromBody] UpsertActivityCategoryDto dto)
     {
@@ -80,6 +83,7 @@ public class ActivityCategoriesController : ControllerBase
     }
 
     [HttpPut("{id:int}")]
+    [Authorize(Roles = "Admin")]
     public async Task<ActionResult<ActivityCategoryResponseDto>> UpdateCategory(
         int id,
         [FromBody] UpsertActivityCategoryDto dto)
@@ -103,6 +107,7 @@ public class ActivityCategoriesController : ControllerBase
     }
 
     [HttpDelete("{id:int}")]
+    [Authorize(Roles = "Admin")]
     public async Task<IActionResult> DeleteCategory(int id)
     {
         var category = await _context.ActivityCategories.FindAsync(id);

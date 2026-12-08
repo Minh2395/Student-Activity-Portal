@@ -24,8 +24,7 @@ public class NotificationsController : ControllerBase
     [HttpGet("my")]
     public async Task<IActionResult> GetMyNotifications()
     {
-        var userIdClaim = User.FindFirstValue(ClaimTypes.NameIdentifier);
-        if (!int.TryParse(userIdClaim, out int userId))
+        if (!TryGetCurrentUserId(out int userId))
             return Unauthorized();
 
         var notifications = await _context.NotificationRecipients
@@ -48,11 +47,10 @@ public class NotificationsController : ControllerBase
     }
 
     // Đánh dấu 1 thông báo là đã đọc
-    [HttpPut("{recipientId}/read")]
+    [HttpPut("{recipientId:int}/read")]
     public async Task<IActionResult> MarkAsRead(int recipientId)
     {
-        var userIdClaim = User.FindFirstValue(ClaimTypes.NameIdentifier);
-        if (!int.TryParse(userIdClaim, out int userId))
+        if (!TryGetCurrentUserId(out int userId))
             return Unauthorized();
 
         var recipient = await _context.NotificationRecipients
@@ -89,7 +87,11 @@ public class NotificationsController : ControllerBase
         List<int> targetUserIds;
         if (dto.RecipientUserIds != null && dto.RecipientUserIds.Count > 0)
         {
-            targetUserIds = dto.RecipientUserIds.Distinct().ToList();
+            var distinctIds = dto.RecipientUserIds.Distinct().ToList();
+            targetUserIds = await _context.Users
+                .Where(u => u.IsActive && distinctIds.Contains(u.UserId))
+                .Select(u => u.UserId)
+                .ToListAsync();
         }
         else
         {
@@ -114,5 +116,11 @@ public class NotificationsController : ControllerBase
             message = $"Đã gửi thông báo đến {recipients.Count} người dùng.",
             notificationId = notification.NotificationId
         });
+    }
+
+    private bool TryGetCurrentUserId(out int userId)
+    {
+        var userIdClaim = User.FindFirstValue(ClaimTypes.NameIdentifier);
+        return int.TryParse(userIdClaim, out userId);
     }
 }
