@@ -1,3 +1,5 @@
+using System.Security.Claims;
+using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
 using StudentActivityPortal.Api.Data;
@@ -8,6 +10,7 @@ namespace StudentActivityPortal.Api.Controllers;
 
 [ApiController]
 [Route("api/[controller]")]
+[Authorize]
 public class ActivitiesController : ControllerBase
 {
     private readonly ApplicationDbContext _context;
@@ -87,6 +90,7 @@ public class ActivitiesController : ControllerBase
     }
 
     [HttpPost]
+    [Authorize(Roles = "Admin")]
     public async Task<ActionResult<ActivityResponseDto>> CreateActivity(
         [FromBody] UpsertActivityDto dto)
     {
@@ -95,10 +99,15 @@ public class ActivitiesController : ControllerBase
             return BadRequest(new { message = "Danh mục không tồn tại." });
         }
 
-        var organizerId = dto.OrganizerId ?? await _context.Users
-            .OrderBy(u => u.UserId)
-            .Select(u => u.UserId)
-            .FirstOrDefaultAsync();
+        var claimUserIdStr = User.FindFirstValue(ClaimTypes.NameIdentifier);
+        int? tokenUserId = int.TryParse(claimUserIdStr, out var parsedId) ? parsedId : null;
+
+        var organizerId = dto.OrganizerId
+            ?? tokenUserId
+            ?? await _context.Users
+                .OrderBy(u => u.UserId)
+                .Select(u => u.UserId)
+                .FirstOrDefaultAsync();
 
         if (organizerId == 0)
         {
@@ -130,6 +139,7 @@ public class ActivitiesController : ControllerBase
     }
 
     [HttpPut("{id:int}")]
+    [Authorize(Roles = "Admin")]
     public async Task<ActionResult<ActivityResponseDto>> UpdateActivity(
         int id,
         [FromBody] UpsertActivityDto dto)
@@ -156,6 +166,7 @@ public class ActivitiesController : ControllerBase
     }
 
     [HttpDelete("{id:int}")]
+    [Authorize(Roles = "Admin")]
     public async Task<IActionResult> DeleteActivity(int id)
     {
         var activity = await _context.Activities
