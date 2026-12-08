@@ -10,6 +10,9 @@ public class ActivityResponseDto
     public int OrganizerId { get; set; }
     public string ActivityName { get; set; } = null!;
     public string? Description { get; set; }
+    public string? Image { get; set; }
+    public List<string> Images { get; set; } = new();
+    public bool? IsCharged { get; set; }
     public string? Location { get; set; }
     public DateTime StartTime { get; set; }
     public DateTime EndTime { get; set; }
@@ -32,6 +35,13 @@ public class UpsertActivityDto
     public string ActivityName { get; set; } = null!;
 
     public string? Description { get; set; }
+
+    [MaxLength(500)]
+    public string? Image { get; set; }
+
+    public List<string>? Images { get; set; }
+
+    public bool? IsCharged { get; set; }
 
     [MaxLength(200)]
     public string? Location { get; set; }

@@ -1,16 +1,20 @@
+import 'package:file_picker/file_picker.dart';
 import 'package:flutter/material.dart';
 
 import '../../../business/providers/activity_provider.dart';
 import '../../../data/models/activity.dart';
+import '../../widgets/activity_image_view.dart';
 
 class AddActivityPage extends StatefulWidget {
   final ActivityProvider activityProvider;
   final ActivityModel? activity;
+  final Future<List<String>> Function()? onPickImages;
 
   const AddActivityPage({
     super.key,
     required this.activityProvider,
     this.activity,
+    this.onPickImages,
   });
 
   @override
@@ -26,10 +30,14 @@ class _AddActivityPageState extends State<AddActivityPage> {
 
   int? _categoryId;
   String _status = 'Published';
+  bool? _isCharged;
+  List<String> _images = [];
+  final Set<String> _newlyUploadedImages = {};
   DateTime _startTime = DateTime.now().add(const Duration(days: 3));
   DateTime _endTime = DateTime.now().add(const Duration(days: 3, hours: 3));
   DateTime _deadline = DateTime.now().add(const Duration(days: 2));
   bool _isSaving = false;
+  bool _isUploadingImages = false;
 
   bool get _isEditing => widget.activity != null;
 
@@ -41,6 +49,14 @@ class _AddActivityPageState extends State<AddActivityPage> {
       _categoryId = existing.categoryId;
       _nameCtrl.text = existing.activityName;
       _descCtrl.text = existing.description ?? '';
+      _isCharged = existing.isCharged;
+      _images = List<String>.from(
+        existing.images.isNotEmpty
+            ? existing.images
+            : (existing.image != null && existing.image!.trim().isNotEmpty
+                ? [existing.image!]
+                : const <String>[]),
+      );
       _locationCtrl.text = existing.location ?? '';
       _maxCtrl.text = '${existing.maxParticipants}';
       _startTime = existing.startTime;
@@ -62,6 +78,61 @@ class _AddActivityPageState extends State<AddActivityPage> {
     _locationCtrl.dispose();
     _maxCtrl.dispose();
     super.dispose();
+  }
+
+  Future<void> _pickAndUploadImages() async {
+    setState(() => _isUploadingImages = true);
+    try {
+      List<String> uploadedPaths;
+      if (widget.onPickImages != null) {
+        uploadedPaths = await widget.onPickImages!();
+      } else {
+        final pickedFiles = await FilePicker.pickFiles(
+          type: FileType.image,
+        );
+        if (pickedFiles.isEmpty) {
+          return;
+        }
+        final files = <({String name, String? path, List<int>? bytes})>[];
+        for (final f in pickedFiles) {
+          final bytes = f.path == null ? await f.readAsBytes() : null;
+          files.add((name: f.name, path: f.path, bytes: bytes));
+        }
+        uploadedPaths = await widget.activityProvider.uploadImages(files);
+      }
+
+      if (!mounted) return;
+      if (uploadedPaths.isEmpty && widget.activityProvider.errorMessage != null) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text(widget.activityProvider.errorMessage!),
+            backgroundColor: Colors.red,
+          ),
+        );
+        return;
+      }
+
+      setState(() {
+        for (final path in uploadedPaths) {
+          if (!_images.contains(path)) {
+            _images.add(path);
+            _newlyUploadedImages.add(path);
+          }
+        }
+      });
+    } finally {
+      if (mounted) setState(() => _isUploadingImages = false);
+    }
+  }
+
+  void _removeImage(int index) {
+    final removed = _images[index];
+    setState(() {
+      _images.removeAt(index);
+    });
+    if (_newlyUploadedImages.remove(removed)) {
+      widget.activityProvider.deleteUploadedImage(removed);
+    }
   }
 
   Future<void> _pickDate(
@@ -97,6 +168,8 @@ class _AddActivityPageState extends State<AddActivityPage> {
             categoryId: _categoryId!,
             activityName: _nameCtrl.text.trim(),
             description: desc,
+            images: _images,
+            isCharged: _isCharged,
             location: loc,
             startTime: _startTime,
             endTime: _endTime,
@@ -108,6 +181,8 @@ class _AddActivityPageState extends State<AddActivityPage> {
             categoryId: _categoryId!,
             activityName: _nameCtrl.text.trim(),
             description: desc,
+            images: _images,
+            isCharged: _isCharged,
             location: loc,
             startTime: _startTime,
             endTime: _endTime,
@@ -214,6 +289,83 @@ class _AddActivityPageState extends State<AddActivityPage> {
                 decoration: const InputDecoration(labelText: 'Mô tả'),
                 maxLines: 3,
               ),
+              const SizedBox(height: 12),
+              const Text(
+                'Chi phí tham gia (tùy chọn)',
+                style: TextStyle(fontWeight: FontWeight.w500),
+              ),
+              const SizedBox(height: 6),
+              Wrap(
+                spacing: 8,
+                children: [
+                  ChoiceChip(
+                    label: const Text('Miễn phí'),
+                    selected: _isCharged == false,
+                    onSelected: (selected) {
+                      setState(() => _isCharged = selected ? false : null);
+                    },
+                  ),
+                  ChoiceChip(
+                    label: const Text('Tính phí'),
+                    selected: _isCharged == true,
+                    onSelected: (selected) {
+                      setState(() => _isCharged = selected ? true : null);
+                    },
+                  ),
+                ],
+              ),
+              const SizedBox(height: 12),
+              Row(
+                mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                children: [
+                  const Text(
+                    'Hình ảnh (tùy chọn)',
+                    style: TextStyle(fontWeight: FontWeight.w500),
+                  ),
+                  ElevatedButton.icon(
+                    onPressed: _isUploadingImages ? null : _pickAndUploadImages,
+                    icon: _isUploadingImages
+                        ? const SizedBox(
+                            width: 16,
+                            height: 16,
+                            child: CircularProgressIndicator(strokeWidth: 2),
+                          )
+                        : const Icon(Icons.add_photo_alternate),
+                    label: Text(
+                      _isUploadingImages ? 'Đang tải...' : 'Thêm ảnh',
+                    ),
+                  ),
+                ],
+              ),
+              if (_images.isNotEmpty) ...[
+                const SizedBox(height: 8),
+                ...List.generate(_images.length, (index) {
+                  final path = _images[index];
+                  return Card(
+                    margin: const EdgeInsets.only(bottom: 6),
+                    child: ListTile(
+                      leading: ClipRRect(
+                        borderRadius: BorderRadius.circular(4),
+                        child: ActivityImageView(
+                          path: path,
+                          width: 48,
+                          height: 48,
+                        ),
+                      ),
+                      title: Text(
+                        path.split('/').last,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                      ),
+                      trailing: IconButton(
+                        tooltip: 'Xóa ảnh',
+                        icon: const Icon(Icons.delete, color: Colors.red),
+                        onPressed: () => _removeImage(index),
+                      ),
+                    ),
+                  );
+                }),
+              ],
               const SizedBox(height: 12),
               ListTile(
                 contentPadding: EdgeInsets.zero,

@@ -1,4 +1,4 @@
-﻿using System;
+using System;
 using System.Collections.Generic;
 using Microsoft.EntityFrameworkCore;
 using StudentActivityPortal.Api.Models.Entities;
@@ -15,6 +15,8 @@ public partial class ApplicationDbContext : DbContext
     public virtual DbSet<Activity> Activities { get; set; }
 
     public virtual DbSet<ActivityCategory> ActivityCategories { get; set; }
+
+    public virtual DbSet<ActivityImage> ActivityImages { get; set; }
 
     public virtual DbSet<Notification> Notifications { get; set; }
 
@@ -38,6 +40,7 @@ public partial class ApplicationDbContext : DbContext
 
             entity.Property(e => e.ActivityName).HasMaxLength(200);
             entity.Property(e => e.CreatedAt).HasDefaultValueSql("(sysdatetime())");
+            entity.Property(e => e.Image).HasMaxLength(500);
             entity.Property(e => e.Location).HasMaxLength(200);
             entity.Property(e => e.Status)
                 .HasMaxLength(20)
@@ -62,6 +65,21 @@ public partial class ApplicationDbContext : DbContext
 
             entity.Property(e => e.CategoryName).HasMaxLength(100);
             entity.Property(e => e.Description).HasMaxLength(500);
+        });
+
+        modelBuilder.Entity<ActivityImage>(entity =>
+        {
+            entity.HasKey(e => e.ImageId);
+
+            entity.HasIndex(e => e.ActivityId, "IX_ActivityImages_ActivityId");
+
+            entity.Property(e => e.CreatedAt).HasDefaultValueSql("(sysdatetime())");
+            entity.Property(e => e.ImagePath).HasMaxLength(500);
+
+            entity.HasOne(d => d.Activity).WithMany(p => p.ActivityImages)
+                .HasForeignKey(d => d.ActivityId)
+                .OnDelete(DeleteBehavior.Cascade)
+                .HasConstraintName("FK_ActivityImages_Activities");
         });
 
         modelBuilder.Entity<Notification>(entity =>

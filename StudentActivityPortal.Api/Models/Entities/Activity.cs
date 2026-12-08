@@ -1,4 +1,4 @@
-﻿using System;
+using System;
 using System.Collections.Generic;
 
 namespace StudentActivityPortal.Api.Models.Entities;
@@ -14,6 +14,10 @@ public partial class Activity
     public string ActivityName { get; set; } = null!;
 
     public string? Description { get; set; }
+
+    public string? Image { get; set; }
+
+    public bool? IsCharged { get; set; }
 
     public string? Location { get; set; }
 
@@ -32,6 +36,8 @@ public partial class Activity
     public virtual ActivityCategory Category { get; set; } = null!;
 
     public virtual User Organizer { get; set; } = null!;
+
+    public virtual ICollection<ActivityImage> ActivityImages { get; set; } = new List<ActivityImage>();
 
     public virtual ICollection<Registration> Registrations { get; set; } = new List<Registration>();
 }

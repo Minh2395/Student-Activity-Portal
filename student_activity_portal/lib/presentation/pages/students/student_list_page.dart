@@ -180,6 +180,7 @@ class _StudentListPageState extends State<StudentListPage> {
         },
       ),
       floatingActionButton: FloatingActionButton(
+        heroTag: 'add_student_fab',
         onPressed: _openAddStudentPage,
         tooltip: 'Thêm sinh viên',
         child: const Icon(Icons.add),

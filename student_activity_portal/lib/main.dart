@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import 'presentation/pages/activities/activity_list_page.dart';
+import 'presentation/pages/notifications/notification_list_page.dart';
 import 'presentation/pages/students/student_list_page.dart';
 
 void main() {
@@ -37,6 +38,7 @@ class _MainNavigationPageState extends State<MainNavigationPage> {
   final List<Widget> _pages = const [
     ActivityListPage(),
     StudentListPage(),
+    NotificationListPage(),
   ];
 
   @override
@@ -54,6 +56,10 @@ class _MainNavigationPageState extends State<MainNavigationPage> {
           BottomNavigationBarItem(
             icon: Icon(Icons.people),
             label: 'Sinh viên',
+          ),
+          BottomNavigationBarItem(
+            icon: Icon(Icons.notifications),
+            label: 'Thông báo',
           ),
         ],
       ),

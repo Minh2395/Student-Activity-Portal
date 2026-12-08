@@ -51,6 +51,19 @@ class ApiClient {
         .timeout(const Duration(seconds: 30));
   }
 
+  // POST Multipart
+  Future<http.Response> postMultipart(
+    String path,
+    List<http.MultipartFile> files,
+  ) async {
+    final request = http.MultipartRequest('POST', _buildUri(path));
+    request.files.addAll(files);
+    final streamed = await _client
+        .send(request)
+        .timeout(const Duration(seconds: 30));
+    return await http.Response.fromStream(streamed);
+  }
+
   // PUT
   Future<http.Response> put(String path, {Object? body}) async {
     return await _client

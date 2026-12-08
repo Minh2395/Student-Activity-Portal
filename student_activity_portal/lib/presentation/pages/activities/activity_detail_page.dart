@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 
 import '../../../business/providers/activity_provider.dart';
 import '../../../data/models/activity.dart';
+import '../../widgets/activity_image_view.dart';
 import 'add_activity_page.dart';
 import 'student_search_register_page.dart';
 
@@ -21,12 +22,28 @@ class ActivityDetailPage extends StatefulWidget {
 
 class _ActivityDetailPageState extends State<ActivityDetailPage> {
   late ActivityModel _activity;
+  final PageController _pageController = PageController();
+  int _currentImageIndex = 0;
 
   @override
   void initState() {
     super.initState();
     _activity = widget.activity;
     widget.activityProvider.loadRegistrations(activityId: _activity.activityId);
+  }
+
+  @override
+  void dispose() {
+    _pageController.dispose();
+    super.dispose();
+  }
+
+  void _goToImage(int index) {
+    _pageController.animateToPage(
+      index,
+      duration: const Duration(milliseconds: 250),
+      curve: Curves.easeInOut,
+    );
   }
 
   Future<void> _editActivity() async {
@@ -164,6 +181,89 @@ class _ActivityDetailPageState extends State<ActivityDetailPage> {
               style: Theme.of(context).textTheme.headlineSmall,
             ),
             const SizedBox(height: 8),
+            if (act.images.isNotEmpty) ...[
+              SizedBox(
+                height: 220,
+                child: Stack(
+                  alignment: Alignment.center,
+                  children: [
+                    ClipRRect(
+                      borderRadius: BorderRadius.circular(10),
+                      child: PageView.builder(
+                        controller: _pageController,
+                        itemCount: act.images.length,
+                        onPageChanged: (index) {
+                          setState(() => _currentImageIndex = index);
+                        },
+                        itemBuilder: (context, index) {
+                          return Container(
+                            color: Colors.grey.shade100,
+                            alignment: Alignment.center,
+                            child: ActivityImageView(
+                              path: act.images[index],
+                              width: double.infinity,
+                              height: 220,
+                              fit: BoxFit.contain,
+                            ),
+                          );
+                        },
+                      ),
+                    ),
+                    if (act.images.length > 1) ...[
+                      Positioned(
+                        left: 8,
+                        child: IconButton.filled(
+                          tooltip: 'Ảnh trước',
+                          style: IconButton.styleFrom(
+                            backgroundColor: Colors.black54,
+                            foregroundColor: Colors.white,
+                          ),
+                          onPressed: _currentImageIndex > 0
+                              ? () => _goToImage(_currentImageIndex - 1)
+                              : null,
+                          icon: const Icon(Icons.chevron_left),
+                        ),
+                      ),
+                      Positioned(
+                        right: 8,
+                        child: IconButton.filled(
+                          tooltip: 'Ảnh tiếp theo',
+                          style: IconButton.styleFrom(
+                            backgroundColor: Colors.black54,
+                            foregroundColor: Colors.white,
+                          ),
+                          onPressed: _currentImageIndex < act.images.length - 1
+                              ? () => _goToImage(_currentImageIndex + 1)
+                              : null,
+                          icon: const Icon(Icons.chevron_right),
+                        ),
+                      ),
+                      Positioned(
+                        bottom: 8,
+                        child: Container(
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 10,
+                            vertical: 4,
+                          ),
+                          decoration: BoxDecoration(
+                            color: Colors.black54,
+                            borderRadius: BorderRadius.circular(12),
+                          ),
+                          child: Text(
+                            '${_currentImageIndex + 1} / ${act.images.length}',
+                            style: const TextStyle(
+                              color: Colors.white,
+                              fontSize: 12,
+                            ),
+                          ),
+                        ),
+                      ),
+                    ],
+                  ],
+                ),
+              ),
+              const SizedBox(height: 12),
+            ],
             if (act.description != null) ...[
               Text(act.description!),
               const SizedBox(height: 12),
@@ -183,6 +283,12 @@ class _ActivityDetailPageState extends State<ActivityDetailPage> {
                 _row(
                   'Số lượng',
                   '${act.currentParticipants}/${act.maxParticipants}',
+                ),
+                _row(
+                  'Chi phí',
+                  act.isCharged == null
+                      ? 'Chưa cập nhật'
+                      : (act.isCharged! ? 'Tính phí' : 'Miễn phí'),
                 ),
                 _row('Trạng thái', act.status),
               ],
