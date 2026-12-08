@@ -7,6 +7,7 @@ import 'package:student_activity_portal/data/models/activity.dart';
 import 'package:student_activity_portal/data/models/registration.dart';
 import 'package:student_activity_portal/main.dart';
 import 'package:student_activity_portal/presentation/pages/activities/add_activity_page.dart';
+import 'package:student_activity_portal/presentation/pages/auth/login_page.dart';
 import 'package:student_activity_portal/presentation/pages/students/add_student_page.dart';
 
 void main() {
@@ -47,18 +48,11 @@ void main() {
     expect(reg.status, 'Pending');
   });
 
-  testWidgets('MainNavigationPage displays Hoạt động and Sinh viên tabs', (
+  testWidgets('StudentActivityPortalApp shows LoginPage when unauthenticated', (
     WidgetTester tester,
   ) async {
     await tester.pumpWidget(const StudentActivityPortalApp());
-    expect(find.text('Hoạt động'), findsOneWidget);
-    expect(find.text('Sinh viên'), findsOneWidget);
-
-    await tester.tap(find.text('Sinh viên'));
-    await tester.pumpAndSettle();
-
-    await tester.tap(find.byTooltip('Thêm sinh viên').first);
-    await tester.pumpAndSettle();
+    expect(find.byType(LoginPage), findsOneWidget);
     expect(tester.takeException(), isNull);
   });
 
