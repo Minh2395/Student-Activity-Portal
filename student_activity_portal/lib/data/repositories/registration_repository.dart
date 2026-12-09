@@ -2,6 +2,7 @@ import 'dart:convert';
 
 import '../datasources/remote/api_client.dart';
 import '../datasources/remote/api_config.dart';
+import '../models/payment_receipt.dart';
 import '../models/registration.dart';
 
 class RegistrationRepository {
@@ -110,6 +111,19 @@ class RegistrationRepository {
     final raw = utf8.decode(response.bodyBytes);
     if (response.statusCode == 200) {
       return RegistrationModel.fromJson(
+        jsonDecode(raw) as Map<String, dynamic>,
+      );
+    }
+    throw Exception(_extractErrorMessage(raw, response.statusCode));
+  }
+
+  Future<PaymentReceiptModel> simulatePayment(int registrationId) async {
+    final response = await _apiClient.post(
+      '/registrations/$registrationId/pay',
+    );
+    final raw = utf8.decode(response.bodyBytes);
+    if (response.statusCode == 200) {
+      return PaymentReceiptModel.fromJson(
         jsonDecode(raw) as Map<String, dynamic>,
       );
     }

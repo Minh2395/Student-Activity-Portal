@@ -248,6 +248,62 @@ public class RegistrationsController : ControllerBase
         return Ok(response);
     }
 
+    [HttpPost("{id:int}/pay")]
+    public async Task<IActionResult> SimulatePayment(int id)
+    {
+        var registration = await _context.Registrations
+            .Include(r => r.Activity)
+            .Include(r => r.Student)
+            .FirstOrDefaultAsync(r => r.RegistrationId == id);
+
+        if (registration == null)
+        {
+            return NotFound(new { message = "Registration not found." });
+        }
+
+        if (!User.IsInRole("Admin") && !User.IsInRole("Organizer"))
+        {
+            var userIdClaim =
+                User.FindFirstValue(ClaimTypes.NameIdentifier) ??
+                User.FindFirstValue("sub") ??
+                User.FindFirstValue("userId");
+
+            if (!int.TryParse(userIdClaim, out int currentUserId) ||
+                registration.Student.UserId != currentUserId)
+            {
+                return Forbid();
+            }
+        }
+
+        if (registration.Activity.IsCharged != true)
+        {
+            return BadRequest(new { message = "This activity is free and does not require payment." });
+        }
+
+        if (registration.Status == "Cancelled" || registration.Status == "Rejected")
+        {
+            return BadRequest(new { message = "Cannot pay for a cancelled or rejected registration." });
+        }
+
+        var transactionCode = $"SIM-{Guid.NewGuid().ToString("N")[..12].ToUpperInvariant()}";
+        var paidAt = DateTime.UtcNow;
+
+        if (registration.Status == "Pending")
+        {
+            registration.Status = "Approved";
+            await _context.SaveChangesAsync();
+        }
+
+        return Ok(new
+        {
+            registrationId = registration.RegistrationId,
+            status = registration.Status,
+            paymentMethod = "VietQR",
+            transactionCode,
+            paidAt
+        });
+    }
+
     [HttpDelete("{id:int}")]
     public async Task<IActionResult> DeleteRegistration(int id)
     {

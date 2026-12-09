@@ -2,6 +2,7 @@ import 'package:flutter/foundation.dart';
 
 import '../../data/models/activity.dart';
 import '../../data/models/activity_category.dart';
+import '../../data/models/payment_receipt.dart';
 import '../../data/models/registration.dart';
 import '../../data/repositories/activity_category_repository.dart';
 import '../../data/repositories/activity_repository.dart';
@@ -296,6 +297,35 @@ class ActivityProvider extends ChangeNotifier {
       _errorMessage = e.toString().replaceFirst('Exception: ', '');
       notifyListeners();
       return false;
+    }
+  }
+
+  Future<PaymentReceiptModel?> simulatePayment(int registrationId) async {
+    _errorMessage = null;
+    try {
+      final receipt = await _registrationRepo.simulatePayment(registrationId);
+      final idx = _registrations.indexWhere(
+        (r) => r.registrationId == registrationId,
+      );
+      if (idx != -1) {
+        final current = _registrations[idx];
+        _registrations[idx] = RegistrationModel(
+          registrationId: current.registrationId,
+          studentId: current.studentId,
+          studentCode: current.studentCode,
+          studentName: current.studentName,
+          activityId: current.activityId,
+          activityName: current.activityName,
+          registeredAt: current.registeredAt,
+          status: receipt.status,
+        );
+      }
+      await loadActivities();
+      return receipt;
+    } catch (e) {
+      _errorMessage = e.toString().replaceFirst('Exception: ', '');
+      notifyListeners();
+      return null;
     }
   }
 

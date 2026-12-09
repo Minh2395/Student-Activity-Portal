@@ -1,13 +1,19 @@
 import 'package:flutter/material.dart';
 
+import '../../../business/providers/auth_provider.dart';
 import '../../../business/providers/notification_provider.dart';
 import '../../../data/models/notification_item.dart';
 import 'add_notification_page.dart';
 
 class NotificationListPage extends StatefulWidget {
   final NotificationProvider? notificationProvider;
+  final bool? canManageOverride;
 
-  const NotificationListPage({super.key, this.notificationProvider});
+  const NotificationListPage({
+    super.key,
+    this.notificationProvider,
+    this.canManageOverride,
+  });
 
   @override
   State<NotificationListPage> createState() => _NotificationListPageState();
@@ -17,12 +23,20 @@ class _NotificationListPageState extends State<NotificationListPage> {
   late final NotificationProvider _provider;
   late final bool _ownsProvider;
 
+  bool get _canManage {
+    if (widget.canManageOverride != null) {
+      return widget.canManageOverride!;
+    }
+    final role = AuthProvider.instance.currentUser?.role.toLowerCase();
+    return role == 'admin' || role == 'organizer';
+  }
+
   @override
   void initState() {
     super.initState();
     _ownsProvider = widget.notificationProvider == null;
     _provider = widget.notificationProvider ?? NotificationProvider();
-    _provider.loadNotifications();
+    _loadNotifications();
   }
 
   @override
@@ -33,13 +47,17 @@ class _NotificationListPageState extends State<NotificationListPage> {
     super.dispose();
   }
 
+  Future<void> _loadNotifications() {
+    return _provider.loadNotifications(isManager: _canManage);
+  }
+
   String _formatDate(DateTime dt) {
     final local = dt.toLocal();
-    final d = local.day.toString().padLeft(2, '0');
-    final m = local.month.toString().padLeft(2, '0');
-    final h = local.hour.toString().padLeft(2, '0');
-    final min = local.minute.toString().padLeft(2, '0');
-    return '$d/$m/${local.year} $h:$min';
+    final day = local.day.toString().padLeft(2, '0');
+    final month = local.month.toString().padLeft(2, '0');
+    final hour = local.hour.toString().padLeft(2, '0');
+    final minute = local.minute.toString().padLeft(2, '0');
+    return '$day/$month/${local.year} $hour:$minute';
   }
 
   Future<void> _openAddNotification() async {
@@ -52,7 +70,7 @@ class _NotificationListPageState extends State<NotificationListPage> {
     if (created == true && mounted) {
       ScaffoldMessenger.of(context).showSnackBar(
         const SnackBar(
-          content: Text('Gửi thông báo thành công!'),
+          content: Text('Notification sent successfully.'),
           backgroundColor: Colors.green,
         ),
       );
@@ -78,23 +96,31 @@ class _NotificationListPageState extends State<NotificationListPage> {
                 _formatDate(item.createdAt),
                 style: Theme.of(context).textTheme.bodySmall,
               ),
+              if (_canManage) ...[
+                const SizedBox(height: 4),
+                Text(
+                  'Read: ${item.readCount}/${item.recipientCount}',
+                  style: Theme.of(context).textTheme.bodySmall,
+                ),
+              ],
               const SizedBox(height: 12),
               Text(item.content),
             ],
           ),
         ),
         actions: [
-          TextButton(
-            onPressed: () async {
-              Navigator.pop(ctx);
-              await _confirmDelete(item.notificationId);
-            },
-            style: TextButton.styleFrom(foregroundColor: Colors.red),
-            child: const Text('Xóa'),
-          ),
+          if (_canManage)
+            TextButton(
+              onPressed: () async {
+                Navigator.pop(ctx);
+                await _confirmDelete(item.notificationId);
+              },
+              style: TextButton.styleFrom(foregroundColor: Colors.red),
+              child: const Text('Delete'),
+            ),
           TextButton(
             onPressed: () => Navigator.pop(ctx),
-            child: const Text('Đóng'),
+            child: const Text('Close'),
           ),
         ],
       ),
@@ -105,17 +131,19 @@ class _NotificationListPageState extends State<NotificationListPage> {
     final confirmed = await showDialog<bool>(
       context: context,
       builder: (ctx) => AlertDialog(
-        title: const Text('Xác nhận xóa'),
-        content: const Text('Bạn có chắc muốn xóa thông báo này?'),
+        title: const Text('Confirm Delete'),
+        content: const Text(
+          'Are you sure you want to delete this notification?',
+        ),
         actions: [
           TextButton(
             onPressed: () => Navigator.pop(ctx, false),
-            child: const Text('Hủy'),
+            child: const Text('Cancel'),
           ),
           TextButton(
             onPressed: () => Navigator.pop(ctx, true),
             style: TextButton.styleFrom(foregroundColor: Colors.red),
-            child: const Text('Xóa'),
+            child: const Text('Delete'),
           ),
         ],
       ),
@@ -126,7 +154,9 @@ class _NotificationListPageState extends State<NotificationListPage> {
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
-          content: Text(ok ? 'Đã xóa thông báo' : 'Xóa thông báo thất bại'),
+          content: Text(
+            ok ? 'Notification deleted.' : 'Failed to delete notification.',
+          ),
           backgroundColor: ok ? Colors.green : Colors.red,
         ),
       );
@@ -137,20 +167,22 @@ class _NotificationListPageState extends State<NotificationListPage> {
   Widget build(BuildContext context) {
     return Scaffold(
       appBar: AppBar(
-        title: const Text('Thông báo Khoa CNTT'),
+        title: const Text('Notifications'),
         actions: [
           IconButton(
-            tooltip: 'Làm mới',
+            tooltip: 'Refresh',
             icon: const Icon(Icons.refresh),
-            onPressed: () => _provider.loadNotifications(),
+            onPressed: _loadNotifications,
           ),
         ],
       ),
-      floatingActionButton: FloatingActionButton(
-        heroTag: 'add_notification_fab',
-        onPressed: _openAddNotification,
-        child: const Icon(Icons.add),
-      ),
+      floatingActionButton: _canManage
+          ? FloatingActionButton(
+              heroTag: 'add_notification_fab',
+              onPressed: _openAddNotification,
+              child: const Icon(Icons.add),
+            )
+          : null,
       body: AnimatedBuilder(
         animation: _provider,
         builder: (context, _) => _buildBody(),
@@ -176,8 +208,8 @@ class _NotificationListPageState extends State<NotificationListPage> {
               ),
               const SizedBox(height: 12),
               ElevatedButton(
-                onPressed: _provider.loadNotifications,
-                child: const Text('Thử lại'),
+                onPressed: _loadNotifications,
+                child: const Text('Retry'),
               ),
             ],
           ),
@@ -185,17 +217,21 @@ class _NotificationListPageState extends State<NotificationListPage> {
       );
     }
     if (_provider.notifications.isEmpty) {
-      return const Center(child: Text('Chưa có thông báo nào.'));
+      return const Center(child: Text('No notifications yet.'));
     }
 
     return RefreshIndicator(
-      onRefresh: () => _provider.loadNotifications(),
+      onRefresh: _loadNotifications,
       child: ListView.separated(
         padding: const EdgeInsets.all(12),
         itemCount: _provider.notifications.length,
         separatorBuilder: (_, _) => const SizedBox(height: 8),
         itemBuilder: (context, index) {
           final item = _provider.notifications[index];
+          final subtitleLines = _canManage
+              ? '${item.content}\n${_formatDate(item.createdAt)} • Read: ${item.readCount}/${item.recipientCount}'
+              : '${item.content}\n${_formatDate(item.createdAt)}';
+
           return Card(
             child: ListTile(
               leading: CircleAvatar(
@@ -216,7 +252,7 @@ class _NotificationListPageState extends State<NotificationListPage> {
                 ),
               ),
               subtitle: Text(
-                '${item.content}\n${_formatDate(item.createdAt)}',
+                subtitleLines,
                 maxLines: 2,
                 overflow: TextOverflow.ellipsis,
               ),

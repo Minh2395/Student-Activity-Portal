@@ -1,3 +1,5 @@
+using System.Security.Claims;
+using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
 using StudentActivityPortal.Api.Data;
@@ -8,6 +10,7 @@ namespace StudentActivityPortal.Api.Controllers;
 
 [ApiController]
 [Route("api/[controller]")]
+[Authorize]
 public class NotificationsController : ControllerBase
 {
     private readonly ApplicationDbContext _context;
@@ -21,8 +24,39 @@ public class NotificationsController : ControllerBase
         _logger = logger;
     }
 
+    // GET: api/notifications/my
+    [HttpGet("my")]
+    public async Task<ActionResult<IEnumerable<NotificationResponseDto>>> GetMyNotifications()
+    {
+        if (!TryGetCurrentUserId(out int userId))
+        {
+            return Unauthorized(new { message = "Invalid user token." });
+        }
+
+        var notifications = await _context.NotificationRecipients
+            .AsNoTracking()
+            .Where(nr => nr.UserId == userId)
+            .OrderByDescending(nr => nr.Notification.CreatedAt)
+            .Select(nr => new NotificationResponseDto
+            {
+                NotificationRecipientId = nr.NotificationRecipientId,
+                NotificationId = nr.NotificationId,
+                Title = nr.Notification.Title,
+                Content = nr.Notification.Content,
+                CreatedAt = nr.Notification.CreatedAt,
+                IsRead = nr.IsRead,
+                ReadAt = nr.ReadAt,
+                RecipientCount = nr.Notification.NotificationRecipients.Count,
+                ReadCount = nr.Notification.NotificationRecipients.Count(x => x.IsRead)
+            })
+            .ToListAsync();
+
+        return Ok(notifications);
+    }
+
     // GET: api/notifications?userId=1
     [HttpGet]
+    [Authorize(Roles = "Admin,Organizer")]
     public async Task<ActionResult<IEnumerable<NotificationResponseDto>>> GetNotifications(
         [FromQuery] int? userId = null)
     {
@@ -34,6 +68,7 @@ public class NotificationsController : ControllerBase
                 .OrderByDescending(nr => nr.Notification.CreatedAt)
                 .Select(nr => new NotificationResponseDto
                 {
+                    NotificationRecipientId = nr.NotificationRecipientId,
                     NotificationId = nr.NotificationId,
                     Title = nr.Notification.Title,
                     Content = nr.Notification.Content,
@@ -48,6 +83,8 @@ public class NotificationsController : ControllerBase
             return Ok(userNotifications);
         }
 
+        TryGetCurrentUserId(out int currentUserId);
+
         var notifications = await _context.Notifications
             .AsNoTracking()
             .OrderByDescending(n => n.CreatedAt)
@@ -57,10 +94,9 @@ public class NotificationsController : ControllerBase
                 Title = n.Title,
                 Content = n.Content,
                 CreatedAt = n.CreatedAt,
-                IsRead = n.NotificationRecipients.Any() && n.NotificationRecipients.All(nr => nr.IsRead),
+                IsRead = n.NotificationRecipients.Any(nr => nr.UserId == currentUserId && nr.IsRead),
                 ReadAt = n.NotificationRecipients
-                    .Where(nr => nr.ReadAt != null)
-                    .OrderByDescending(nr => nr.ReadAt)
+                    .Where(nr => nr.UserId == currentUserId)
                     .Select(nr => nr.ReadAt)
                     .FirstOrDefault(),
                 RecipientCount = n.NotificationRecipients.Count,
@@ -73,67 +109,91 @@ public class NotificationsController : ControllerBase
 
     // GET: api/notifications/5
     [HttpGet("{id:int}")]
-    public async Task<ActionResult<NotificationResponseDto>> GetNotification(
-        int id,
-        [FromQuery] int? userId = null)
+    public async Task<ActionResult<NotificationResponseDto>> GetNotification(int id)
     {
-        var query = _context.Notifications
-            .AsNoTracking()
-            .Where(n => n.NotificationId == id);
+        if (!TryGetCurrentUserId(out int currentUserId))
+        {
+            return Unauthorized(new { message = "Invalid user token." });
+        }
 
-        var dto = await query
-            .Select(n => new NotificationResponseDto
-            {
-                NotificationId = n.NotificationId,
-                Title = n.Title,
-                Content = n.Content,
-                CreatedAt = n.CreatedAt,
-                IsRead = userId.HasValue
-                    ? n.NotificationRecipients.Any(nr => nr.UserId == userId.Value && nr.IsRead)
-                    : (n.NotificationRecipients.Any() && n.NotificationRecipients.All(nr => nr.IsRead)),
-                ReadAt = userId.HasValue
-                    ? n.NotificationRecipients
-                        .Where(nr => nr.UserId == userId.Value)
-                        .Select(nr => nr.ReadAt)
-                        .FirstOrDefault()
-                    : n.NotificationRecipients
-                        .Where(nr => nr.ReadAt != null)
-                        .OrderByDescending(nr => nr.ReadAt)
+        if (IsManagerRole())
+        {
+            var managerDto = await _context.Notifications
+                .AsNoTracking()
+                .Where(n => n.NotificationId == id)
+                .Select(n => new NotificationResponseDto
+                {
+                    NotificationId = n.NotificationId,
+                    Title = n.Title,
+                    Content = n.Content,
+                    CreatedAt = n.CreatedAt,
+                    IsRead = n.NotificationRecipients.Any(nr => nr.UserId == currentUserId && nr.IsRead),
+                    ReadAt = n.NotificationRecipients
+                        .Where(nr => nr.UserId == currentUserId)
                         .Select(nr => nr.ReadAt)
                         .FirstOrDefault(),
-                RecipientCount = n.NotificationRecipients.Count,
-                ReadCount = n.NotificationRecipients.Count(nr => nr.IsRead)
+                    RecipientCount = n.NotificationRecipients.Count,
+                    ReadCount = n.NotificationRecipients.Count(nr => nr.IsRead)
+                })
+                .FirstOrDefaultAsync();
+
+            if (managerDto == null)
+            {
+                return NotFound(new { message = "Notification not found." });
+            }
+
+            return Ok(managerDto);
+        }
+
+        var recipientDto = await _context.NotificationRecipients
+            .AsNoTracking()
+            .Where(nr => nr.NotificationId == id && nr.UserId == currentUserId)
+            .Select(nr => new NotificationResponseDto
+            {
+                NotificationRecipientId = nr.NotificationRecipientId,
+                NotificationId = nr.NotificationId,
+                Title = nr.Notification.Title,
+                Content = nr.Notification.Content,
+                CreatedAt = nr.Notification.CreatedAt,
+                IsRead = nr.IsRead,
+                ReadAt = nr.ReadAt,
+                RecipientCount = nr.Notification.NotificationRecipients.Count,
+                ReadCount = nr.Notification.NotificationRecipients.Count(x => x.IsRead)
             })
             .FirstOrDefaultAsync();
 
-        if (dto == null)
+        if (recipientDto == null)
         {
-            return NotFound(new { message = "Không tìm thấy thông báo." });
+            return NotFound(new { message = "Notification not found." });
         }
 
-        return Ok(dto);
+        return Ok(recipientDto);
     }
 
     // POST: api/notifications
     [HttpPost]
+    [Authorize(Roles = "Admin,Organizer")]
     public async Task<ActionResult<NotificationResponseDto>> CreateNotification(
         [FromBody] CreateNotificationDto dto)
     {
-        var title = dto.Title.Trim();
-        var content = dto.Content.Trim();
+        var title = dto.Title?.Trim() ?? string.Empty;
+        var content = dto.Content?.Trim() ?? string.Empty;
 
         if (string.IsNullOrWhiteSpace(title) || string.IsNullOrWhiteSpace(content))
         {
-            return BadRequest(new { message = "Tiêu đề và nội dung không được để trống." });
+            return BadRequest(new { message = "Title and content cannot be empty." });
         }
 
+        var requestedIds = (dto.RecipientUserIds ?? dto.UserIds)?
+            .Distinct()
+            .ToList();
+
         List<int> targetUserIds;
-        if (dto.UserIds != null && dto.UserIds.Count > 0)
+        if (requestedIds != null && requestedIds.Count > 0)
         {
             targetUserIds = await _context.Users
-                .Where(u => u.IsActive && dto.UserIds.Contains(u.UserId))
+                .Where(u => u.IsActive && requestedIds.Contains(u.UserId))
                 .Select(u => u.UserId)
-                .Distinct()
                 .ToListAsync();
         }
         else
@@ -164,8 +224,10 @@ public class NotificationsController : ControllerBase
         _context.Notifications.Add(notification);
         await _context.SaveChangesAsync();
 
-        _logger.LogInformation("Notification {NotificationId} created for {RecipientCount} users",
-            notification.NotificationId, targetUserIds.Count);
+        _logger.LogInformation(
+            "Notification {NotificationId} created for {RecipientCount} users",
+            notification.NotificationId,
+            targetUserIds.Count);
 
         var response = new NotificationResponseDto
         {
@@ -179,38 +241,73 @@ public class NotificationsController : ControllerBase
             ReadCount = 0
         };
 
-        return CreatedAtAction(nameof(GetNotification), new { id = notification.NotificationId }, response);
+        return CreatedAtAction(
+            nameof(GetNotification),
+            new { id = notification.NotificationId },
+            response);
     }
 
-    // PUT: api/notifications/5/read?userId=1
+    // PUT: api/notifications/5/read
     [HttpPut("{id:int}/read")]
-    public async Task<ActionResult<NotificationResponseDto>> MarkAsRead(
-        int id,
-        [FromQuery] int? userId = null)
+    public async Task<ActionResult<NotificationResponseDto>> MarkAsRead(int id)
     {
+        if (!TryGetCurrentUserId(out int currentUserId))
+        {
+            return Unauthorized(new { message = "Invalid user token." });
+        }
+
+        var now = DateTime.UtcNow;
+
+        var recipient = await _context.NotificationRecipients
+            .Include(nr => nr.Notification)
+                .ThenInclude(n => n.NotificationRecipients)
+            .FirstOrDefaultAsync(nr =>
+                (nr.NotificationRecipientId == id || nr.NotificationId == id) &&
+                nr.UserId == currentUserId);
+
+        if (recipient != null)
+        {
+            if (!recipient.IsRead)
+            {
+                recipient.IsRead = true;
+                recipient.ReadAt = now;
+                await _context.SaveChangesAsync();
+            }
+
+            return Ok(new NotificationResponseDto
+            {
+                NotificationRecipientId = recipient.NotificationRecipientId,
+                NotificationId = recipient.NotificationId,
+                Title = recipient.Notification.Title,
+                Content = recipient.Notification.Content,
+                CreatedAt = recipient.Notification.CreatedAt,
+                IsRead = recipient.IsRead,
+                ReadAt = recipient.ReadAt,
+                RecipientCount = recipient.Notification.NotificationRecipients.Count,
+                ReadCount = recipient.Notification.NotificationRecipients.Count(nr => nr.IsRead)
+            });
+        }
+
+        if (!IsManagerRole())
+        {
+            return NotFound(new { message = "Notification recipient record not found." });
+        }
+
         var notification = await _context.Notifications
             .Include(n => n.NotificationRecipients)
             .FirstOrDefaultAsync(n => n.NotificationId == id);
 
         if (notification == null)
         {
-            return NotFound(new { message = "Không tìm thấy thông báo." });
+            return NotFound(new { message = "Notification not found." });
         }
 
-        var now = DateTime.UtcNow;
-        var targets = userId.HasValue
-            ? notification.NotificationRecipients.Where(nr => nr.UserId == userId.Value).ToList()
-            : notification.NotificationRecipients.ToList();
-
-        foreach (var recipient in targets)
+        notification.NotificationRecipients.Add(new NotificationRecipient
         {
-            if (!recipient.IsRead)
-            {
-                recipient.IsRead = true;
-                recipient.ReadAt = now;
-            }
-        }
-
+            UserId = currentUserId,
+            IsRead = true,
+            ReadAt = now
+        });
         await _context.SaveChangesAsync();
 
         return Ok(new NotificationResponseDto
@@ -228,6 +325,7 @@ public class NotificationsController : ControllerBase
 
     // DELETE: api/notifications/5
     [HttpDelete("{id:int}")]
+    [Authorize(Roles = "Admin,Organizer")]
     public async Task<IActionResult> DeleteNotification(int id)
     {
         var notification = await _context.Notifications
@@ -236,7 +334,7 @@ public class NotificationsController : ControllerBase
 
         if (notification == null)
         {
-            return NotFound(new { message = "Không tìm thấy thông báo." });
+            return NotFound(new { message = "Notification not found." });
         }
 
         if (notification.NotificationRecipients.Count > 0)
@@ -249,5 +347,16 @@ public class NotificationsController : ControllerBase
 
         _logger.LogInformation("Notification {NotificationId} deleted", id);
         return NoContent();
+    }
+
+    private bool TryGetCurrentUserId(out int userId)
+    {
+        var userIdClaim = User.FindFirstValue(ClaimTypes.NameIdentifier);
+        return int.TryParse(userIdClaim, out userId);
+    }
+
+    private bool IsManagerRole()
+    {
+        return User.IsInRole("Admin") || User.IsInRole("Organizer");
     }
 }

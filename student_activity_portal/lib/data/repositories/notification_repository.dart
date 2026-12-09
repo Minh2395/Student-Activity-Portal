@@ -10,6 +10,17 @@ class NotificationRepository {
   NotificationRepository({ApiClient? apiClient})
     : _apiClient = apiClient ?? ApiClient(baseUrl: ApiConfig.baseUrl);
 
+  Future<List<NotificationItemModel>> getMyNotifications() async {
+    final response = await _apiClient.get('/notifications/my');
+    if (response.statusCode == 200) {
+      final List<dynamic> data = jsonDecode(utf8.decode(response.bodyBytes));
+      return data
+          .map((e) => NotificationItemModel.fromJson(e as Map<String, dynamic>))
+          .toList();
+    }
+    throw Exception('Failed to load notifications (${response.statusCode})');
+  }
+
   Future<List<NotificationItemModel>> getNotifications({int? userId}) async {
     final response = await _apiClient.get(
       '/notifications',
@@ -21,7 +32,7 @@ class NotificationRepository {
           .map((e) => NotificationItemModel.fromJson(e as Map<String, dynamic>))
           .toList();
     }
-    throw Exception('Không thể tải thông báo (${response.statusCode})');
+    throw Exception('Failed to load notifications (${response.statusCode})');
   }
 
   Future<NotificationItemModel> createNotification({
@@ -42,29 +53,25 @@ class NotificationRepository {
         jsonDecode(utf8.decode(response.bodyBytes)) as Map<String, dynamic>,
       );
     }
-    throw Exception('Không thể tạo thông báo (${response.statusCode})');
+    throw Exception('Failed to create notification (${response.statusCode})');
   }
 
-  Future<NotificationItemModel> markAsRead(
-    int notificationId, {
-    int? userId,
-  }) async {
-    final path = userId != null
-        ? '/notifications/$notificationId/read?userId=$userId'
-        : '/notifications/$notificationId/read';
-    final response = await _apiClient.put(path);
+  Future<NotificationItemModel> markAsRead(int notificationId) async {
+    final response = await _apiClient.put('/notifications/$notificationId/read');
     if (response.statusCode == 200) {
       return NotificationItemModel.fromJson(
         jsonDecode(utf8.decode(response.bodyBytes)) as Map<String, dynamic>,
       );
     }
-    throw Exception('Không thể cập nhật trạng thái đã đọc (${response.statusCode})');
+    throw Exception(
+      'Failed to mark notification as read (${response.statusCode})',
+    );
   }
 
   Future<void> deleteNotification(int notificationId) async {
     final response = await _apiClient.delete('/notifications/$notificationId');
     if (response.statusCode == 204 || response.statusCode == 200) return;
-    throw Exception('Không thể xóa thông báo (${response.statusCode})');
+    throw Exception('Failed to delete notification (${response.statusCode})');
   }
 
   void dispose() => _apiClient.dispose();
