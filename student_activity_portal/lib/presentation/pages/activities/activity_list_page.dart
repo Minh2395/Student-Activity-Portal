@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import '../../../business/providers/activity_provider.dart';
 import '../../../business/providers/auth_provider.dart';
 import '../../../data/models/activity.dart';
+import '../../widgets/activity_image_view.dart';
 import 'activity_category_page.dart';
 import 'activity_detail_page.dart';
 import 'add_activity_page.dart';
@@ -206,13 +207,27 @@ class _ActivityListPageState extends State<ActivityListPage> {
       separatorBuilder: (_, _) => const SizedBox(height: 8),
       itemBuilder: (context, index) {
         final item = _provider.activities[index];
+        final chargeLabel = item.isCharged == null
+            ? ''
+            : (item.isCharged! ? ' • Tính phí' : ' • Miễn phí');
         return Card(
           child: ListTile(
-            leading: const CircleAvatar(child: Icon(Icons.event)),
+            leading: item.images.isNotEmpty
+                ? ClipRRect(
+                    borderRadius: BorderRadius.circular(20),
+                    child: ActivityImageView(
+                      path: item.images.first,
+                      width: 40,
+                      height: 40,
+                      fallback: const CircleAvatar(child: Icon(Icons.event)),
+                    ),
+                  )
+                : const CircleAvatar(child: Icon(Icons.event)),
             title: Text(item.activityName),
             subtitle: Text(
               '${item.categoryName ?? ''}'
-              '${item.location != null ? ' • ${item.location}' : ''}\n'
+              '${item.location != null ? ' • ${item.location}' : ''}'
+              '$chargeLabel\n'
               'SL: ${item.currentParticipants}/${item.maxParticipants} • ${item.status}',
             ),
             isThreeLine: true,

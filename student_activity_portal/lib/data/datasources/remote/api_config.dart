@@ -14,4 +14,10 @@ class ApiConfig {
     }
     return 'http://localhost:5157/api';
   }
+
+  static String get serverOrigin =>
+      baseUrl.replaceFirst(RegExp(r'/api/?$'), '');
+
+  static String imageUrl(String path) =>
+      '$serverOrigin/${path.replaceFirst(RegExp(r'^/'), '')}';
 }

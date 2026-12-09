@@ -133,10 +133,33 @@ class ActivityProvider extends ChangeNotifier {
     }
   }
 
+  Future<List<String>> uploadImages(
+    List<({String name, String? path, List<int>? bytes})> files,
+  ) async {
+    _errorMessage = null;
+    try {
+      return await _activityRepo.uploadImages(files);
+    } catch (e) {
+      _errorMessage = e.toString();
+      notifyListeners();
+      return const [];
+    }
+  }
+
+  Future<void> deleteUploadedImage(String path) async {
+    try {
+      await _activityRepo.deleteUploadedImage(path);
+    } catch (_) {
+      // Ignore cleanup failure for unsaved image
+    }
+  }
+
   Future<bool> createActivity({
     required int categoryId,
     required String activityName,
     String? description,
+    List<String>? images,
+    bool? isCharged,
     String? location,
     required DateTime startTime,
     required DateTime endTime,
@@ -149,6 +172,8 @@ class ActivityProvider extends ChangeNotifier {
         categoryId: categoryId,
         activityName: activityName,
         description: description,
+        images: images,
+        isCharged: isCharged,
         location: location,
         startTime: startTime,
         endTime: endTime,
@@ -170,6 +195,8 @@ class ActivityProvider extends ChangeNotifier {
     required int categoryId,
     required String activityName,
     String? description,
+    List<String>? images,
+    bool? isCharged,
     String? location,
     required DateTime startTime,
     required DateTime endTime,
@@ -184,6 +211,8 @@ class ActivityProvider extends ChangeNotifier {
         categoryId: categoryId,
         activityName: activityName,
         description: description,
+        images: images,
+        isCharged: isCharged,
         location: location,
         startTime: startTime,
         endTime: endTime,

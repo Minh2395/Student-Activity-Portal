@@ -1,6 +1,7 @@
 using System.Text;
 using Microsoft.AspNetCore.Authentication.JwtBearer;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.FileProviders;
 using Microsoft.IdentityModel.Tokens;
 using StudentActivityPortal.Api.Data;
 
@@ -65,6 +66,21 @@ if (app.Environment.IsDevelopment())
 {
     app.MapOpenApi();
 }
+
+app.UseHttpsRedirection();
+
+var imagesDir = Path.GetFullPath(
+    Path.Combine(app.Environment.ContentRootPath, "..", "student_activity_portal", "assets", "images"));
+if (!Directory.Exists(imagesDir))
+{
+    imagesDir = Path.Combine(app.Environment.ContentRootPath, "wwwroot", "assets", "images");
+    Directory.CreateDirectory(imagesDir);
+}
+app.UseStaticFiles(new StaticFileOptions
+{
+    FileProvider = new PhysicalFileProvider(imagesDir),
+    RequestPath = "/assets/images"
+});
 
 app.UseAuthentication(); // Bắt buộc đặt TRƯỚC UseAuthorization
 app.UseAuthorization();

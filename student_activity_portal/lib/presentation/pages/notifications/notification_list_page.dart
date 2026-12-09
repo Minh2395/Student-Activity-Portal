@@ -147,6 +147,7 @@ class _NotificationListPageState extends State<NotificationListPage> {
         ],
       ),
       floatingActionButton: FloatingActionButton(
+        heroTag: 'add_notification_fab',
         onPressed: _openAddNotification,
         child: const Icon(Icons.add),
       ),
