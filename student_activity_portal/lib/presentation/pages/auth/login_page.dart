@@ -177,16 +177,16 @@ class _LoginPageState extends State<LoginPage> {
                   },
                 ),
                 if (_showSuggestions && suggestions.isNotEmpty)
-                  Material(
-                    elevation: 4,
-                    borderRadius: BorderRadius.circular(8),
-                    child: Container(
-                      margin: const EdgeInsets.only(top: 4),
-                      decoration: BoxDecoration(
-                        color: Theme.of(context).cardColor,
-                        border: Border.all(color: Colors.grey.shade300),
+                  Padding(
+                    padding: const EdgeInsets.only(top: 4),
+                    child: Material(
+                      color: Theme.of(context).cardColor,
+                      elevation: 4,
+                      shape: RoundedRectangleBorder(
                         borderRadius: BorderRadius.circular(8),
+                        side: BorderSide(color: Colors.grey.shade300),
                       ),
+                      clipBehavior: Clip.antiAlias,
                       child: Column(
                         mainAxisSize: MainAxisSize.min,
                         children: suggestions.map((account) {

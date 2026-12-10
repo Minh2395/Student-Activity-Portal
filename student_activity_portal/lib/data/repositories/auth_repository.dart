@@ -1,7 +1,6 @@
-import 'dart:convert';
+import 'package:bcrypt/bcrypt.dart';
 
-import '../datasources/remote/api_client.dart';
-import '../datasources/remote/api_config.dart';
+import '../datasources/local/db_helper.dart';
 import '../models/user.dart';
 
 class AuthResult {
@@ -12,26 +11,61 @@ class AuthResult {
 }
 
 class AuthRepository {
-  final ApiClient _apiClient;
+  final DbHelper _dbHelper;
 
-  AuthRepository({ApiClient? apiClient})
-    : _apiClient = apiClient ?? ApiClient(baseUrl: ApiConfig.baseUrl);
+  AuthRepository({DbHelper? dbHelper}) : _dbHelper = dbHelper ?? DbHelper.instance;
+
+  UserModel _mapUser(Map<String, Object?> row) {
+    return UserModel(
+      userId: row['UserId'] as int,
+      username: row['Username'] as String,
+      email: row['Email'] as String,
+      fullName: row['FullName'] as String,
+      phoneNumber: row['PhoneNumber'] as String?,
+      role: row['Role'] as String,
+      isActive: (row['IsActive'] as int) == 1,
+      createdAt: DateTime.parse(row['CreatedAt'] as String),
+    );
+  }
 
   Future<AuthResult> login(String username, String password) async {
-    final response = await _apiClient.post(
-      '/auth/login',
-      body: {'username': username, 'password': password},
+    final db = await _dbHelper.database;
+    final cleanUsername = username.trim();
+
+    final rows = await db.query(
+      'Users',
+      where: 'Username = ?',
+      whereArgs: [cleanUsername],
+      limit: 1,
     );
 
-    final data = jsonDecode(response.body);
-    if (response.statusCode == 200) {
-      return AuthResult(
-        token: data['token'] as String,
-        user: UserModel.fromJson(data['user'] as Map<String, dynamic>),
-      );
+    if (rows.isEmpty) {
+      throw Exception('Account does not exist or is inactive.');
     }
 
-    throw Exception(data['message'] ?? 'Đăng nhập thất bại');
+    final row = rows.first;
+    if ((row['IsActive'] as int) != 1) {
+      throw Exception('Account does not exist or is inactive.');
+    }
+
+    final storedHash = row['PasswordHash'] as String;
+    bool isValidPassword = false;
+    try {
+      if (storedHash.startsWith(r'$2')) {
+        isValidPassword = BCrypt.checkpw(password, storedHash);
+      } else {
+        isValidPassword = storedHash == password;
+      }
+    } catch (_) {
+      isValidPassword = storedHash == password;
+    }
+
+    if (!isValidPassword) {
+      throw Exception('Invalid username or password.');
+    }
+
+    final user = _mapUser(row);
+    return AuthResult(token: 'local-${user.userId}', user: user);
   }
 
   Future<AuthResult> register({
@@ -41,26 +75,54 @@ class AuthRepository {
     required String fullName,
     String? phoneNumber,
   }) async {
-    final response = await _apiClient.post(
-      '/auth/register',
-      body: {
-        'username': username,
-        'password': password,
-        'email': email,
-        'fullName': fullName,
-        if (phoneNumber != null && phoneNumber.isNotEmpty)
-          'phoneNumber': phoneNumber,
-      },
-    );
+    final db = await _dbHelper.database;
+    final cleanUsername = username.trim();
+    final cleanEmail = email.trim();
 
-    final data = jsonDecode(response.body);
-    if (response.statusCode == 200 || response.statusCode == 201) {
-      return AuthResult(
-        token: data['token'] as String,
-        user: UserModel.fromJson(data['user'] as Map<String, dynamic>),
-      );
+    final existingUsername = await db.query(
+      'Users',
+      where: 'Username = ?',
+      whereArgs: [cleanUsername],
+      limit: 1,
+    );
+    if (existingUsername.isNotEmpty) {
+      throw Exception('Username already exists.');
     }
 
-    throw Exception(data['message'] ?? 'Đăng ký thất bại');
+    final existingEmail = await db.query(
+      'Users',
+      where: 'Email = ?',
+      whereArgs: [cleanEmail],
+      limit: 1,
+    );
+    if (existingEmail.isNotEmpty) {
+      throw Exception('Email is already in use.');
+    }
+
+    final now = DateTime.now().toIso8601String();
+    final hash = BCrypt.hashpw(password, BCrypt.gensalt());
+
+    final userId = await db.insert('Users', {
+      'Username': cleanUsername,
+      'PasswordHash': hash,
+      'Email': cleanEmail,
+      'FullName': fullName.trim(),
+      'PhoneNumber': phoneNumber?.trim().isEmpty == true
+          ? null
+          : phoneNumber?.trim(),
+      'Role': 'Student',
+      'IsActive': 1,
+      'CreatedAt': now,
+    });
+
+    final createdRows = await db.query(
+      'Users',
+      where: 'UserId = ?',
+      whereArgs: [userId],
+      limit: 1,
+    );
+
+    final user = _mapUser(createdRows.first);
+    return AuthResult(token: 'local-${user.userId}', user: user);
   }
 }

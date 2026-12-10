@@ -1,38 +1,63 @@
-import 'dart:convert';
-
-import '../datasources/remote/api_client.dart';
-import '../datasources/remote/api_config.dart';
+import '../../business/providers/auth_provider.dart';
+import '../datasources/local/db_helper.dart';
 import '../models/notification_item.dart';
 
 class NotificationRepository {
-  final ApiClient _apiClient;
+  final DbHelper _dbHelper;
 
-  NotificationRepository({ApiClient? apiClient})
-    : _apiClient = apiClient ?? ApiClient(baseUrl: ApiConfig.baseUrl);
+  NotificationRepository({DbHelper? dbHelper})
+    : _dbHelper = dbHelper ?? DbHelper.instance;
+
+  NotificationItemModel _mapItem(Map<String, Object?> row) {
+    final readAtStr = row['ReadAt'] as String?;
+    return NotificationItemModel(
+      notificationId: row['NotificationId'] as int,
+      title: row['Title'] as String,
+      content: row['Content'] as String,
+      createdAt: DateTime.parse(row['CreatedAt'] as String),
+      isRead: (row['IsRead'] as int? ?? 0) == 1,
+      readAt: readAtStr != null ? DateTime.parse(readAtStr) : null,
+    );
+  }
 
   Future<List<NotificationItemModel>> getMyNotifications() async {
-    final response = await _apiClient.get('/notifications/my');
-    if (response.statusCode == 200) {
-      final List<dynamic> data = jsonDecode(utf8.decode(response.bodyBytes));
-      return data
-          .map((e) => NotificationItemModel.fromJson(e as Map<String, dynamic>))
-          .toList();
-    }
-    throw Exception('Failed to load notifications (${response.statusCode})');
+    final userId = AuthProvider.instance.currentUser?.userId;
+    if (userId == null) return [];
+
+    final db = await _dbHelper.database;
+    final rows = await db.rawQuery('''
+      SELECT n.NotificationId, n.Title, n.Content, n.CreatedAt,
+             nr.IsRead, nr.ReadAt
+      FROM Notifications n
+      INNER JOIN NotificationRecipients nr ON n.NotificationId = nr.NotificationId
+      WHERE nr.UserId = ?
+      ORDER BY n.CreatedAt DESC, n.NotificationId DESC
+    ''', [userId]);
+
+    return rows.map(_mapItem).toList();
   }
 
   Future<List<NotificationItemModel>> getNotifications({int? userId}) async {
-    final response = await _apiClient.get(
-      '/notifications',
-      queryParameters: userId != null ? {'userId': '$userId'} : null,
-    );
-    if (response.statusCode == 200) {
-      final List<dynamic> data = jsonDecode(utf8.decode(response.bodyBytes));
-      return data
-          .map((e) => NotificationItemModel.fromJson(e as Map<String, dynamic>))
-          .toList();
+    final db = await _dbHelper.database;
+    if (userId != null) {
+      final rows = await db.rawQuery('''
+        SELECT n.NotificationId, n.Title, n.Content, n.CreatedAt,
+               COALESCE(nr.IsRead, 0) AS IsRead, nr.ReadAt
+        FROM Notifications n
+        LEFT JOIN NotificationRecipients nr
+          ON n.NotificationId = nr.NotificationId AND nr.UserId = ?
+        ORDER BY n.CreatedAt DESC, n.NotificationId DESC
+      ''', [userId]);
+      return rows.map(_mapItem).toList();
     }
-    throw Exception('Failed to load notifications (${response.statusCode})');
+
+    final rows = await db.rawQuery('''
+      SELECT n.NotificationId, n.Title, n.Content, n.CreatedAt,
+             0 AS IsRead, NULL AS ReadAt
+      FROM Notifications n
+      ORDER BY n.CreatedAt DESC, n.NotificationId DESC
+    ''');
+    return rows.map(_mapItem).toList();
   }
 
   Future<NotificationItemModel> createNotification({
@@ -40,39 +65,96 @@ class NotificationRepository {
     required String content,
     List<int>? userIds,
   }) async {
-    final response = await _apiClient.post(
-      '/notifications',
-      body: {
-        'title': title,
-        'content': content,
-        if (userIds != null && userIds.isNotEmpty) 'userIds': userIds,
-      },
+    final db = await _dbHelper.database;
+    final now = DateTime.now().toIso8601String();
+
+    final notificationId = await db.transaction((txn) async {
+      final id = await txn.insert('Notifications', {
+        'Title': title.trim(),
+        'Content': content.trim(),
+        'CreatedAt': now,
+      });
+
+      List<int> targetUserIds;
+      if (userIds != null && userIds.isNotEmpty) {
+        targetUserIds = userIds;
+      } else {
+        final users = await txn.query(
+          'Users',
+          columns: ['UserId'],
+          where: 'IsActive = 1',
+        );
+        targetUserIds = users.map((u) => u['UserId'] as int).toList();
+      }
+
+      for (final uid in targetUserIds.toSet()) {
+        await txn.insert('NotificationRecipients', {
+          'NotificationId': id,
+          'UserId': uid,
+          'IsRead': 0,
+        });
+      }
+      return id;
+    });
+
+    return NotificationItemModel(
+      notificationId: notificationId,
+      title: title.trim(),
+      content: content.trim(),
+      createdAt: DateTime.parse(now),
+      isRead: false,
     );
-    if (response.statusCode == 201 || response.statusCode == 200) {
-      return NotificationItemModel.fromJson(
-        jsonDecode(utf8.decode(response.bodyBytes)) as Map<String, dynamic>,
-      );
-    }
-    throw Exception('Failed to create notification (${response.statusCode})');
   }
 
   Future<NotificationItemModel> markAsRead(int notificationId) async {
-    final response = await _apiClient.put('/notifications/$notificationId/read');
-    if (response.statusCode == 200) {
-      return NotificationItemModel.fromJson(
-        jsonDecode(utf8.decode(response.bodyBytes)) as Map<String, dynamic>,
+    final db = await _dbHelper.database;
+    final userId = AuthProvider.instance.currentUser?.userId;
+    final now = DateTime.now().toIso8601String();
+
+    if (userId != null) {
+      await db.update(
+        'NotificationRecipients',
+        {'IsRead': 1, 'ReadAt': now},
+        where: 'NotificationId = ? AND UserId = ?',
+        whereArgs: [notificationId, userId],
       );
     }
-    throw Exception(
-      'Failed to mark notification as read (${response.statusCode})',
+
+    final rows = await db.query(
+      'Notifications',
+      where: 'NotificationId = ?',
+      whereArgs: [notificationId],
+      limit: 1,
+    );
+    if (rows.isEmpty) {
+      throw Exception('Notification not found.');
+    }
+    final r = rows.first;
+    return NotificationItemModel(
+      notificationId: r['NotificationId'] as int,
+      title: r['Title'] as String,
+      content: r['Content'] as String,
+      createdAt: DateTime.parse(r['CreatedAt'] as String),
+      isRead: true,
+      readAt: DateTime.parse(now),
     );
   }
 
   Future<void> deleteNotification(int notificationId) async {
-    final response = await _apiClient.delete('/notifications/$notificationId');
-    if (response.statusCode == 204 || response.statusCode == 200) return;
-    throw Exception('Failed to delete notification (${response.statusCode})');
+    final db = await _dbHelper.database;
+    await db.transaction((txn) async {
+      await txn.delete(
+        'NotificationRecipients',
+        where: 'NotificationId = ?',
+        whereArgs: [notificationId],
+      );
+      await txn.delete(
+        'Notifications',
+        where: 'NotificationId = ?',
+        whereArgs: [notificationId],
+      );
+    });
   }
 
-  void dispose() => _apiClient.dispose();
+  void dispose() {}
 }

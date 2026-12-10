@@ -2,7 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:student_activity_portal/business/providers/activity_provider.dart';
 import 'package:student_activity_portal/business/providers/student_provider.dart';
-import 'package:student_activity_portal/data/datasources/remote/api_config.dart';
+import 'package:student_activity_portal/data/datasources/local/db_helper.dart';
 import 'package:student_activity_portal/data/models/activity.dart';
 import 'package:student_activity_portal/data/models/registration.dart';
 import 'package:student_activity_portal/main.dart';
@@ -11,9 +11,14 @@ import 'package:student_activity_portal/presentation/pages/auth/login_page.dart'
 import 'package:student_activity_portal/presentation/pages/students/add_student_page.dart';
 
 void main() {
-  test('ApiConfig resolves a valid baseUrl', () {
-    expect(ApiConfig.baseUrl, isNotEmpty);
-    expect(ApiConfig.baseUrl, contains(':5157/api'));
+  test('DbHelper initializes in-memory SQLite with seed data', () async {
+    await DbHelper.instance.initInMemoryForTest();
+    final db = await DbHelper.instance.database;
+    final users = await db.query('Users');
+    final activities = await db.query('Activities');
+    expect(users.length, 5);
+    expect(activities.length, 5);
+    await DbHelper.instance.closeForTest();
   });
 
   test('ActivityModel and RegistrationModel parse JSON', () {

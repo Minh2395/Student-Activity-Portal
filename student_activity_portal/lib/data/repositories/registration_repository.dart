@@ -1,140 +1,276 @@
-import 'dart:convert';
+import 'dart:math';
 
-import '../datasources/remote/api_client.dart';
-import '../datasources/remote/api_config.dart';
+import '../../business/providers/auth_provider.dart';
+import '../datasources/local/db_helper.dart';
 import '../models/payment_receipt.dart';
 import '../models/registration.dart';
 
 class RegistrationRepository {
-  final ApiClient _apiClient;
+  final DbHelper _dbHelper;
 
-  RegistrationRepository({ApiClient? apiClient})
-    : _apiClient = apiClient ?? ApiClient(baseUrl: ApiConfig.baseUrl);
+  RegistrationRepository({DbHelper? dbHelper})
+    : _dbHelper = dbHelper ?? DbHelper.instance;
 
-  String _extractErrorMessage(String rawBody, int statusCode) {
-    final trimmed = rawBody.trim();
-    if (trimmed.isEmpty) {
-      if (statusCode == 401) {
-        return 'Phiên đăng nhập đã hết hạn. Vui lòng đăng nhập lại (401).';
-      }
-      if (statusCode == 403) {
-        return 'Bạn không có quyền thực hiện thao tác này (403).';
-      }
-      return 'Đăng ký thất bại (mã lỗi $statusCode).';
+  static const _allowedStatuses = {
+    'Pending',
+    'Approved',
+    'Rejected',
+    'Attended',
+  };
+
+  RegistrationModel _mapRegistration(Map<String, Object?> row) {
+    final isChargedVal = row['IsCharged'];
+    return RegistrationModel(
+      registrationId: row['RegistrationId'] as int,
+      studentId: row['StudentId'] as int,
+      studentCode: row['StudentCode'] as String?,
+      studentName: row['StudentName'] as String?,
+      activityId: row['ActivityId'] as int,
+      activityName: row['ActivityName'] as String?,
+      registeredAt: DateTime.parse(row['RegisteredAt'] as String),
+      status: row['Status'] as String,
+      isPayed: (row['isPayed'] as int? ?? 0) == 1,
+      isCharged: isChargedVal == null ? null : (isChargedVal as int) == 1,
+    );
+  }
+
+  Future<RegistrationModel> _getById(int id) async {
+    final db = await _dbHelper.database;
+    final rows = await db.rawQuery('''
+      SELECT r.RegistrationId, r.StudentId, s.StudentCode, u.FullName AS StudentName,
+             r.ActivityId, a.ActivityName, r.RegisteredAt, r.Status, r.isPayed, a.IsCharged
+      FROM Registrations r
+      INNER JOIN Students s ON r.StudentId = s.StudentId
+      INNER JOIN Users u ON s.UserId = u.UserId
+      INNER JOIN Activities a ON r.ActivityId = a.ActivityId
+      WHERE r.RegistrationId = ?
+      LIMIT 1
+    ''', [id]);
+    if (rows.isEmpty) {
+      throw Exception('Registration not found.');
     }
-
-    try {
-      final decoded = jsonDecode(trimmed);
-      if (decoded is Map && decoded['message'] != null) {
-        return decoded['message'].toString();
-      }
-      if (decoded is Map && decoded['title'] != null) {
-        return decoded['title'].toString();
-      }
-    } catch (_) {
-      // Body không phải JSON hợp lệ
-    }
-
-    return trimmed;
+    return _mapRegistration(rows.first);
   }
 
   Future<List<RegistrationModel>> getRegistrations({
     int? studentId,
     int? activityId,
   }) async {
-    final params = <String, String>{};
-    if (studentId != null) params['studentId'] = '$studentId';
-    if (activityId != null) params['activityId'] = '$activityId';
+    final db = await _dbHelper.database;
+    final whereParts = <String>[];
+    final args = <Object?>[];
 
-    final response = await _apiClient.get(
-      '/registrations',
-      queryParameters: params.isEmpty ? null : params,
-    );
-    if (response.statusCode == 200) {
-      final raw = utf8.decode(response.bodyBytes).trim();
-      if (raw.isEmpty) return [];
-      final List<dynamic> data = jsonDecode(raw);
-      return data
-          .map((e) => RegistrationModel.fromJson(e as Map<String, dynamic>))
-          .toList();
+    final currentUser = AuthProvider.instance.currentUser;
+    if (currentUser != null && !AuthProvider.instance.isAdmin) {
+      whereParts.add('s.UserId = ?');
+      args.add(currentUser.userId);
+    } else if (studentId != null) {
+      whereParts.add('r.StudentId = ?');
+      args.add(studentId);
     }
-    throw Exception('Không thể tải danh sách đăng ký (${response.statusCode})');
+
+    if (activityId != null) {
+      whereParts.add('r.ActivityId = ?');
+      args.add(activityId);
+    }
+
+    final whereClause = whereParts.isEmpty
+        ? ''
+        : 'WHERE ${whereParts.join(' AND ')}';
+
+    final rows = await db.rawQuery('''
+      SELECT r.RegistrationId, r.StudentId, s.StudentCode, u.FullName AS StudentName,
+             r.ActivityId, a.ActivityName, r.RegisteredAt, r.Status, r.isPayed, a.IsCharged
+      FROM Registrations r
+      INNER JOIN Students s ON r.StudentId = s.StudentId
+      INNER JOIN Users u ON s.UserId = u.UserId
+      INNER JOIN Activities a ON r.ActivityId = a.ActivityId
+      $whereClause
+      ORDER BY r.RegisteredAt DESC
+    ''', args);
+
+    return rows.map(_mapRegistration).toList();
   }
 
   Future<RegistrationModel> register({
     required int studentId,
     required int activityId,
   }) async {
-    final response = await _apiClient.post(
-      '/registrations',
-      body: {'studentId': studentId, 'activityId': activityId},
+    final db = await _dbHelper.database;
+    final actRows = await db.query(
+      'Activities',
+      where: 'ActivityId = ?',
+      whereArgs: [activityId],
+      limit: 1,
     );
-    final raw = utf8.decode(response.bodyBytes);
-    if (response.statusCode == 200 || response.statusCode == 201) {
-      return RegistrationModel.fromJson(
-        jsonDecode(raw) as Map<String, dynamic>,
-      );
+    if (actRows.isEmpty) {
+      throw Exception('Activity not found.');
     }
-    throw Exception(_extractErrorMessage(raw, response.statusCode));
+    final maxParticipants = actRows.first['MaxParticipants'] as int;
+
+    final studentRows = await db.query(
+      'Students',
+      where: 'StudentId = ?',
+      whereArgs: [studentId],
+      limit: 1,
+    );
+    if (studentRows.isEmpty) {
+      throw Exception('Student not found.');
+    }
+
+    final exists = await db.query(
+      'Registrations',
+      where: 'StudentId = ? AND ActivityId = ?',
+      whereArgs: [studentId, activityId],
+      limit: 1,
+    );
+    if (exists.isNotEmpty) {
+      throw Exception('Student is already registered for this activity.');
+    }
+
+    final countRows = await db.rawQuery(
+      "SELECT COUNT(*) AS cnt FROM Registrations WHERE ActivityId = ? AND Status != 'Rejected'",
+      [activityId],
+    );
+    final activeCount = (countRows.first['cnt'] as int?) ?? 0;
+    if (activeCount >= maxParticipants) {
+      throw Exception('Activity has reached maximum participants.');
+    }
+
+    final id = await db.insert('Registrations', {
+      'StudentId': studentId,
+      'ActivityId': activityId,
+      'RegisteredAt': DateTime.now().toIso8601String(),
+      'Status': 'Pending',
+      'isPayed': 0,
+    });
+
+    return _getById(id);
   }
 
   Future<RegistrationModel> registerForCurrentUser({
     required int activityId,
     int? userId,
   }) async {
-    final body = <String, dynamic>{'activityId': activityId};
-    if (userId != null) {
-      body['userId'] = userId;
+    final resolvedUserId =
+        AuthProvider.instance.currentUser?.userId ?? userId;
+    if (resolvedUserId == null) {
+      throw Exception('Unable to identify current logged-in user.');
     }
 
-    final response = await _apiClient.post(
-      '/registrations/me',
-      body: body,
+    final db = await _dbHelper.database;
+    var studentRows = await db.query(
+      'Students',
+      where: 'UserId = ?',
+      whereArgs: [resolvedUserId],
+      limit: 1,
     );
-    final raw = utf8.decode(response.bodyBytes);
-    if (response.statusCode == 200 || response.statusCode == 201) {
-      return RegistrationModel.fromJson(
-        jsonDecode(raw) as Map<String, dynamic>,
+
+    int studentId;
+    if (studentRows.isEmpty) {
+      final userRows = await db.query(
+        'Users',
+        where: 'UserId = ?',
+        whereArgs: [resolvedUserId],
+        limit: 1,
       );
+      if (userRows.isEmpty) {
+        throw Exception('User account not found.');
+      }
+      studentId = await db.insert('Students', {
+        'UserId': resolvedUserId,
+        'StudentCode': 'SV${resolvedUserId.toString().padLeft(5, '0')}',
+      });
+    } else {
+      studentId = studentRows.first['StudentId'] as int;
     }
-    throw Exception(_extractErrorMessage(raw, response.statusCode));
+
+    return register(studentId: studentId, activityId: activityId);
   }
 
   Future<RegistrationModel> updateStatus({
     required int registrationId,
     required String status,
   }) async {
-    final response = await _apiClient.put(
-      '/registrations/$registrationId/status',
-      body: {'status': status},
-    );
-    final raw = utf8.decode(response.bodyBytes);
-    if (response.statusCode == 200) {
-      return RegistrationModel.fromJson(
-        jsonDecode(raw) as Map<String, dynamic>,
+    final trimmed = status.trim();
+    if (!_allowedStatuses.contains(trimmed)) {
+      throw Exception(
+        'Invalid status. Allowed: Pending, Approved, Rejected, Attended.',
       );
     }
-    throw Exception(_extractErrorMessage(raw, response.statusCode));
+
+    final db = await _dbHelper.database;
+    final count = await db.update(
+      'Registrations',
+      {'Status': trimmed},
+      where: 'RegistrationId = ?',
+      whereArgs: [registrationId],
+    );
+    if (count == 0) {
+      throw Exception('Registration not found.');
+    }
+    return _getById(registrationId);
   }
 
   Future<PaymentReceiptModel> simulatePayment(int registrationId) async {
-    final response = await _apiClient.post(
-      '/registrations/$registrationId/pay',
-    );
-    final raw = utf8.decode(response.bodyBytes);
-    if (response.statusCode == 200) {
-      return PaymentReceiptModel.fromJson(
-        jsonDecode(raw) as Map<String, dynamic>,
-      );
+    final db = await _dbHelper.database;
+    final rows = await db.rawQuery('''
+      SELECT r.RegistrationId, r.Status, r.isPayed, a.IsCharged
+      FROM Registrations r
+      INNER JOIN Activities a ON r.ActivityId = a.ActivityId
+      WHERE r.RegistrationId = ?
+      LIMIT 1
+    ''', [registrationId]);
+
+    if (rows.isEmpty) {
+      throw Exception('Registration not found.');
     }
-    throw Exception(_extractErrorMessage(raw, response.statusCode));
+
+    final row = rows.first;
+    if ((row['IsCharged'] as int? ?? 0) != 1) {
+      throw Exception('This activity is free and does not require payment.');
+    }
+    if ((row['Status'] as String) == 'Rejected') {
+      throw Exception('Cannot pay for a rejected registration.');
+    }
+    if ((row['isPayed'] as int? ?? 0) == 1) {
+      throw Exception('This registration has already been paid.');
+    }
+
+    await db.update(
+      'Registrations',
+      {'isPayed': 1},
+      where: 'RegistrationId = ?',
+      whereArgs: [registrationId],
+    );
+
+    final rng = Random.secure();
+    final suffix = List.generate(
+      12,
+      (_) => rng.nextInt(16).toRadixString(16).toUpperCase(),
+    ).join();
+
+    return PaymentReceiptModel(
+      registrationId: registrationId,
+      status: row['Status'] as String,
+      isPayed: true,
+      paymentMethod: 'VietQR',
+      transactionCode: 'SIM-$suffix',
+      paidAt: DateTime.now(),
+    );
   }
 
   Future<void> deleteRegistration(int registrationId) async {
-    final response = await _apiClient.delete('/registrations/$registrationId');
-    if (response.statusCode == 204 || response.statusCode == 200) return;
-    throw Exception('Không thể xóa đăng ký (${response.statusCode})');
+    final db = await _dbHelper.database;
+    final count = await db.delete(
+      'Registrations',
+      where: 'RegistrationId = ?',
+      whereArgs: [registrationId],
+    );
+    if (count == 0) {
+      throw Exception('Registration not found.');
+    }
   }
 
-  void dispose() => _apiClient.dispose();
+  void dispose() {}
 }

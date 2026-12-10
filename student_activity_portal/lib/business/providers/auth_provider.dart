@@ -3,7 +3,6 @@ import 'dart:convert';
 import 'package:flutter/foundation.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
-import '../../data/datasources/remote/api_client.dart';
 import '../../data/models/user.dart';
 import '../../data/repositories/auth_repository.dart';
 
@@ -32,9 +31,7 @@ class AuthProvider extends ChangeNotifier {
   static const String _keySavedAccounts = 'auth_saved_accounts';
 
   static final AuthProvider instance = AuthProvider._internal();
-  AuthProvider._internal() {
-    ApiClient.onUnauthorized = handleUnauthorized;
-  }
+  AuthProvider._internal();
 
   final AuthRepository _authRepository = AuthRepository();
 
@@ -55,7 +52,6 @@ class AuthProvider extends ChangeNotifier {
   void setSessionForTest(UserModel? user, String? token) {
     _currentUser = user;
     _token = token;
-    ApiClient.setToken(token);
     notifyListeners();
   }
 
@@ -129,7 +125,6 @@ class AuthProvider extends ChangeNotifier {
         savedUser.trim().isNotEmpty) {
       _token = savedToken.trim();
       _currentUser = UserModel.fromJson(jsonDecode(savedUser));
-      ApiClient.setToken(_token);
       notifyListeners();
     }
   }
@@ -166,7 +161,6 @@ class AuthProvider extends ChangeNotifier {
   Future<void> logout() async {
     _token = null;
     _currentUser = null;
-    ApiClient.setToken(null);
     final prefs = await SharedPreferences.getInstance();
     await prefs.remove('auth_token');
     await prefs.remove('auth_user');
@@ -183,7 +177,6 @@ class AuthProvider extends ChangeNotifier {
     final cleanedToken = token.trim();
     _token = cleanedToken;
     _currentUser = user;
-    ApiClient.setToken(cleanedToken);
     final prefs = await SharedPreferences.getInstance();
     await prefs.setString('auth_token', cleanedToken);
     await prefs.setString('auth_user', jsonEncode(user.toJson()));

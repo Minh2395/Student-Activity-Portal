@@ -1,40 +1,53 @@
-import 'dart:convert';
-
-import '../datasources/remote/api_client.dart';
-import '../datasources/remote/api_config.dart';
+import '../datasources/local/db_helper.dart';
 import '../models/activity_category.dart';
 
 class ActivityCategoryRepository {
-  final ApiClient _apiClient;
+  final DbHelper _dbHelper;
 
-  ActivityCategoryRepository({ApiClient? apiClient})
-    : _apiClient = apiClient ?? ApiClient(baseUrl: ApiConfig.baseUrl);
+  ActivityCategoryRepository({DbHelper? dbHelper})
+    : _dbHelper = dbHelper ?? DbHelper.instance;
+
+  ActivityCategoryModel _mapCategory(Map<String, Object?> row) {
+    return ActivityCategoryModel(
+      categoryId: row['CategoryId'] as int,
+      categoryName: row['CategoryName'] as String,
+      description: row['Description'] as String?,
+    );
+  }
 
   Future<List<ActivityCategoryModel>> getCategories() async {
-    final response = await _apiClient.get('/activitycategories');
-    if (response.statusCode == 200) {
-      final List<dynamic> data = jsonDecode(utf8.decode(response.bodyBytes));
-      return data
-          .map((e) => ActivityCategoryModel.fromJson(e as Map<String, dynamic>))
-          .toList();
-    }
-    throw Exception('Không thể tải danh mục hoạt động (${response.statusCode})');
+    final db = await _dbHelper.database;
+    final rows = await db.query('ActivityCategories', orderBy: 'CategoryId ASC');
+    return rows.map(_mapCategory).toList();
   }
 
   Future<ActivityCategoryModel> createCategory({
     required String categoryName,
     String? description,
   }) async {
-    final response = await _apiClient.post(
-      '/activitycategories',
-      body: {'categoryName': categoryName, 'description': description},
+    final db = await _dbHelper.database;
+    final cleanName = categoryName.trim();
+    final existing = await db.query(
+      'ActivityCategories',
+      where: 'CategoryName = ?',
+      whereArgs: [cleanName],
+      limit: 1,
     );
-    if (response.statusCode == 201 || response.statusCode == 200) {
-      return ActivityCategoryModel.fromJson(
-        jsonDecode(utf8.decode(response.bodyBytes)) as Map<String, dynamic>,
-      );
+    if (existing.isNotEmpty) {
+      throw Exception('Category name already exists.');
     }
-    throw Exception('Không thể tạo danh mục (${response.statusCode})');
+
+    final id = await db.insert('ActivityCategories', {
+      'CategoryName': cleanName,
+      'Description': description?.trim(),
+    });
+    final rows = await db.query(
+      'ActivityCategories',
+      where: 'CategoryId = ?',
+      whereArgs: [id],
+      limit: 1,
+    );
+    return _mapCategory(rows.first);
   }
 
   Future<ActivityCategoryModel> updateCategory({
@@ -42,24 +55,45 @@ class ActivityCategoryRepository {
     required String categoryName,
     String? description,
   }) async {
-    final response = await _apiClient.put(
-      '/activitycategories/$categoryId',
-      body: {'categoryName': categoryName, 'description': description},
+    final db = await _dbHelper.database;
+    final count = await db.update(
+      'ActivityCategories',
+      {
+        'CategoryName': categoryName.trim(),
+        'Description': description?.trim(),
+      },
+      where: 'CategoryId = ?',
+      whereArgs: [categoryId],
     );
-    if (response.statusCode == 200) {
-      return ActivityCategoryModel.fromJson(
-        jsonDecode(utf8.decode(response.bodyBytes)) as Map<String, dynamic>,
-      );
+    if (count == 0) {
+      throw Exception('Category not found.');
     }
-    throw Exception('Không thể cập nhật danh mục (${response.statusCode})');
+    final rows = await db.query(
+      'ActivityCategories',
+      where: 'CategoryId = ?',
+      whereArgs: [categoryId],
+      limit: 1,
+    );
+    return _mapCategory(rows.first);
   }
 
   Future<void> deleteCategory(int categoryId) async {
-    final response = await _apiClient.delete('/activitycategories/$categoryId');
-    if (response.statusCode == 204 || response.statusCode == 200) return;
-    final body = utf8.decode(response.bodyBytes);
-    throw Exception('Không thể xóa danh mục: $body');
+    final db = await _dbHelper.database;
+    final used = await db.query(
+      'Activities',
+      where: 'CategoryId = ?',
+      whereArgs: [categoryId],
+      limit: 1,
+    );
+    if (used.isNotEmpty) {
+      throw Exception('Cannot delete category because it has activities.');
+    }
+    await db.delete(
+      'ActivityCategories',
+      where: 'CategoryId = ?',
+      whereArgs: [categoryId],
+    );
   }
 
-  void dispose() => _apiClient.dispose();
+  void dispose() {}
 }

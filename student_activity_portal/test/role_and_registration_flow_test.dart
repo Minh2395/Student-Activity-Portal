@@ -1,107 +1,62 @@
-import 'dart:convert';
-
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:http/http.dart' as http;
-import 'package:http/testing.dart';
 import 'package:student_activity_portal/business/providers/activity_provider.dart';
 import 'package:student_activity_portal/business/providers/auth_provider.dart';
-import 'package:student_activity_portal/data/datasources/remote/api_client.dart';
+import 'package:student_activity_portal/data/datasources/local/db_helper.dart';
 import 'package:student_activity_portal/data/models/activity.dart';
 import 'package:student_activity_portal/data/models/user.dart';
-import 'package:student_activity_portal/data/repositories/activity_category_repository.dart';
-import 'package:student_activity_portal/data/repositories/activity_repository.dart';
-import 'package:student_activity_portal/data/repositories/registration_repository.dart';
 import 'package:student_activity_portal/presentation/pages/activities/activity_category_page.dart';
 import 'package:student_activity_portal/presentation/pages/activities/activity_detail_page.dart';
 import 'package:student_activity_portal/presentation/pages/activities/registration_list_page.dart';
 
 void main() {
-  http.Response utf8Json(Object data, int statusCode) {
-    return http.Response.bytes(
-      utf8.encode(jsonEncode(data)),
-      statusCode,
-      headers: {'content-type': 'application/json; charset=utf-8'},
-    );
-  }
-
   UserModel makeUser(String role) => UserModel(
         userId: role == 'Admin' ? 1 : 2,
-        username: role.toLowerCase(),
-        email: '${role.toLowerCase()}@portal.local',
-        fullName: role == 'Admin' ? 'Admin' : 'Sinh Vien A',
+        username: role == 'Admin' ? 'admin' : 'sv001',
+        email: role == 'Admin' ? 'admin@portal.edu.vn' : 'sv001@student.edu.vn',
+        fullName: role == 'Admin' ? 'Nguyễn Văn Quản Trị' : 'Trần Minh Anh',
         role: role,
         isActive: true,
-        createdAt: DateTime(2026, 1, 1),
+        createdAt: DateTime(2026, 12, 3),
       );
 
-  ActivityModel makeActivity({bool isCharged = true}) => ActivityModel(
-        activityId: 10,
-        categoryId: 1,
-        categoryName: 'Học thuật',
+  ActivityModel makePaidActivity({int id = 4}) => ActivityModel(
+        activityId: id,
+        categoryId: 2,
+        categoryName: 'Tình nguyện & Cộng đồng',
         organizerId: 1,
-        activityName: 'ICPC Contest',
-        description: 'Mô tả',
-        isCharged: isCharged,
-        startTime: DateTime(2026, 12, 20, 8),
-        endTime: DateTime(2026, 12, 20, 17),
-        registrationDeadline: DateTime(2026, 12, 18),
-        maxParticipants: 100,
+        activityName: 'Ngày hội Hiến máu Nhân đạo',
+        description: 'Hiến máu tình nguyện đợt 1 năm học mới',
+        isCharged: true,
+        startTime: DateTime(2026, 12, 17, 19),
+        endTime: DateTime(2026, 12, 18, 0),
+        registrationDeadline: DateTime(2026, 12, 15, 19),
+        maxParticipants: 200,
         status: 'Published',
-        createdAt: DateTime(2026, 12, 1),
+        createdAt: DateTime(2026, 12, 3),
       );
 
-  tearDown(() {
+  setUp(() async {
+    await DbHelper.instance.initInMemoryForTest();
+  });
+
+  tearDown(() async {
     AuthProvider.instance.setSessionForTest(null, null);
+    await DbHelper.instance.closeForTest();
   });
 
   testWidgets('Student ActivityDetailPage hides admin controls, supports cancel & QR payment state', (
     WidgetTester tester,
   ) async {
-    AuthProvider.instance.setSessionForTest(makeUser('Student'), 'tok');
+    // UserId 2 -> StudentId 1, already registered for ActivityId 4 (RegistrationId 8, isPayed = 0)
+    AuthProvider.instance.setSessionForTest(makeUser('Student'), 'local-2');
 
-    var registrationsData = <Map<String, dynamic>>[
-      {
-        'registrationId': 55,
-        'studentId': 2,
-        'studentCode': 'SV002',
-        'studentName': 'Sinh Vien A',
-        'activityId': 10,
-        'activityName': 'ICPC Contest',
-        'registeredAt': '2026-12-09T10:00:00Z',
-        'status': 'Pending',
-        'isPayed': false,
-        'isCharged': true,
-      }
-    ];
-    var deletedCalled = false;
-
-    final mockClient = MockClient((request) async {
-      if (request.method == 'GET' && request.url.path.endsWith('/registrations')) {
-        return utf8Json(registrationsData, 200);
-      }
-      if (request.method == 'DELETE' && request.url.path.endsWith('/registrations/55')) {
-        deletedCalled = true;
-        registrationsData = [];
-        return http.Response('', 204);
-      }
-      if (request.method == 'GET' && request.url.path.endsWith('/activities')) {
-        return utf8Json([], 200);
-      }
-      return http.Response('Not Found', 404);
-    });
-
-    final apiClient = ApiClient(baseUrl: 'http://localhost:5157/api', client: mockClient);
-    final provider = ActivityProvider(
-      categoryRepo: ActivityCategoryRepository(apiClient: apiClient),
-      activityRepo: ActivityRepository(apiClient: apiClient),
-      registrationRepo: RegistrationRepository(apiClient: apiClient),
-    );
+    final provider = ActivityProvider();
 
     await tester.pumpWidget(
       MaterialApp(
         home: ActivityDetailPage(
-          activity: makeActivity(isCharged: true),
+          activity: makePaidActivity(id: 4),
           activityProvider: provider,
         ),
       ),
@@ -127,48 +82,28 @@ void main() {
     await tester.tap(find.text('Confirm Cancel'));
     await tester.pumpAndSettle();
 
-    expect(deletedCalled, isTrue);
     expect(find.text('Register & Pay via QR'), findsOneWidget);
+    final db = await DbHelper.instance.database;
+    final remaining = await db.query('Registrations', where: 'RegistrationId = 8');
+    expect(remaining, isEmpty);
 
     provider.dispose();
   });
 
-  testWidgets('Student ActivityDetailPage shows Đã thanh toán when isPayed is true', (
+  testWidgets('Student ActivityDetailPage shows Paid when isPayed is true', (
     WidgetTester tester,
   ) async {
-    AuthProvider.instance.setSessionForTest(makeUser('Student'), 'tok');
+    AuthProvider.instance.setSessionForTest(makeUser('Student'), 'local-2');
 
-    final mockClient = MockClient((request) async {
-      if (request.method == 'GET' && request.url.path.endsWith('/registrations')) {
-        return utf8Json([
-          {
-            'registrationId': 56,
-            'studentId': 2,
-            'studentCode': 'SV002',
-            'studentName': 'Sinh Vien A',
-            'activityId': 10,
-            'activityName': 'ICPC Contest',
-            'registeredAt': '2026-12-09T10:00:00Z',
-            'status': 'Pending',
-            'isPayed': true,
-            'isCharged': true,
-          }
-        ], 200);
-      }
-      return http.Response('Not Found', 404);
-    });
+    final db = await DbHelper.instance.database;
+    await db.update('Registrations', {'isPayed': 1}, where: 'RegistrationId = 8');
 
-    final apiClient = ApiClient(baseUrl: 'http://localhost:5157/api', client: mockClient);
-    final provider = ActivityProvider(
-      categoryRepo: ActivityCategoryRepository(apiClient: apiClient),
-      activityRepo: ActivityRepository(apiClient: apiClient),
-      registrationRepo: RegistrationRepository(apiClient: apiClient),
-    );
+    final provider = ActivityProvider();
 
     await tester.pumpWidget(
       MaterialApp(
         home: ActivityDetailPage(
-          activity: makeActivity(isCharged: true),
+          activity: makePaidActivity(id: 4),
           activityProvider: provider,
         ),
       ),
@@ -185,39 +120,17 @@ void main() {
   testWidgets('Admin ActivityDetailPage hides student register button and shows payment status in list', (
     WidgetTester tester,
   ) async {
-    AuthProvider.instance.setSessionForTest(makeUser('Admin'), 'tok');
+    AuthProvider.instance.setSessionForTest(makeUser('Admin'), 'local-1');
 
-    final mockClient = MockClient((request) async {
-      if (request.method == 'GET' && request.url.path.endsWith('/registrations')) {
-        return utf8Json([
-          {
-            'registrationId': 70,
-            'studentId': 2,
-            'studentCode': 'SV002',
-            'studentName': 'Sinh Vien A',
-            'activityId': 10,
-            'activityName': 'ICPC Contest',
-            'registeredAt': '2026-12-09T10:00:00Z',
-            'status': 'Approved',
-            'isPayed': true,
-            'isCharged': true,
-          }
-        ], 200);
-      }
-      return http.Response('Not Found', 404);
-    });
+    final db = await DbHelper.instance.database;
+    await db.update('Registrations', {'isPayed': 1}, where: 'RegistrationId = 8');
 
-    final apiClient = ApiClient(baseUrl: 'http://localhost:5157/api', client: mockClient);
-    final provider = ActivityProvider(
-      categoryRepo: ActivityCategoryRepository(apiClient: apiClient),
-      activityRepo: ActivityRepository(apiClient: apiClient),
-      registrationRepo: RegistrationRepository(apiClient: apiClient),
-    );
+    final provider = ActivityProvider();
 
     await tester.pumpWidget(
       MaterialApp(
         home: ActivityDetailPage(
-          activity: makeActivity(isCharged: true),
+          activity: makePaidActivity(id: 4),
           activityProvider: provider,
         ),
       ),
@@ -238,24 +151,7 @@ void main() {
   testWidgets('ActivityCategoryPage returns selected categoryId on tap', (
     WidgetTester tester,
   ) async {
-    final mockClient = MockClient((request) async {
-      if (request.method == 'GET' && request.url.path.endsWith('/activitycategories')) {
-        return utf8Json([
-          {'categoryId': 3, 'categoryName': 'Thể thao', 'description': 'Hoạt động thể thao'},
-        ], 200);
-      }
-      if (request.method == 'GET' && request.url.path.endsWith('/activities')) {
-        return utf8Json([], 200);
-      }
-      return http.Response('Not Found', 404);
-    });
-
-    final apiClient = ApiClient(baseUrl: 'http://localhost:5157/api', client: mockClient);
-    final provider = ActivityProvider(
-      categoryRepo: ActivityCategoryRepository(apiClient: apiClient),
-      activityRepo: ActivityRepository(apiClient: apiClient),
-      registrationRepo: RegistrationRepository(apiClient: apiClient),
-    );
+    final provider = ActivityProvider();
     await provider.loadInitial();
 
     int? poppedCategoryId;
@@ -279,62 +175,19 @@ void main() {
 
     await tester.tap(find.text('Open'));
     await tester.pumpAndSettle();
-    await tester.tap(find.text('Thể thao'));
+    await tester.tap(find.text('Văn hóa & Thể thao'));
     await tester.pumpAndSettle();
 
     expect(poppedCategoryId, 3);
     provider.dispose();
   });
 
-  testWidgets('RegistrationListPage shows Đăng ký của tôi for Student and navigates to ActivityDetailPage', (
+  testWidgets('RegistrationListPage shows My Registrations for Student and navigates to ActivityDetailPage', (
     WidgetTester tester,
   ) async {
-    AuthProvider.instance.setSessionForTest(makeUser('Student'), 'tok');
+    AuthProvider.instance.setSessionForTest(makeUser('Student'), 'local-2');
 
-    final mockClient = MockClient((request) async {
-      if (request.method == 'GET' && request.url.path.endsWith('/registrations')) {
-        return utf8Json([
-          {
-            'registrationId': 80,
-            'studentId': 2,
-            'studentCode': 'SV002',
-            'studentName': 'Sinh Vien A',
-            'activityId': 10,
-            'activityName': 'ICPC Contest',
-            'registeredAt': '2026-12-09T10:00:00Z',
-            'status': 'Pending',
-            'isPayed': false,
-            'isCharged': true,
-          }
-        ], 200);
-      }
-      if (request.method == 'GET' && request.url.path.endsWith('/activities/10')) {
-        return utf8Json({
-          'activityId': 10,
-          'categoryId': 1,
-          'categoryName': 'Học thuật',
-          'organizerId': 1,
-          'activityName': 'ICPC Contest',
-          'description': 'Mô tả ICPC',
-          'isCharged': true,
-          'startTime': '2026-12-20T08:00:00Z',
-          'endTime': '2026-12-20T17:00:00Z',
-          'registrationDeadline': '2026-12-18T00:00:00Z',
-          'maxParticipants': 100,
-          'currentParticipants': 1,
-          'status': 'Published',
-          'createdAt': '2026-12-01T00:00:00Z',
-        }, 200);
-      }
-      return http.Response('Not Found', 404);
-    });
-
-    final apiClient = ApiClient(baseUrl: 'http://localhost:5157/api', client: mockClient);
-    final provider = ActivityProvider(
-      categoryRepo: ActivityCategoryRepository(apiClient: apiClient),
-      activityRepo: ActivityRepository(apiClient: apiClient),
-      registrationRepo: RegistrationRepository(apiClient: apiClient),
-    );
+    final provider = ActivityProvider();
 
     await tester.pumpWidget(
       MaterialApp(
@@ -344,12 +197,12 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(find.text('My Registrations'), findsOneWidget);
-    expect(find.text('ICPC Contest'), findsOneWidget);
+    expect(find.text('Ngày hội Hiến máu Nhân đạo'), findsOneWidget);
 
-    await tester.tap(find.text('ICPC Contest'));
+    await tester.tap(find.text('Ngày hội Hiến máu Nhân đạo'));
     await tester.pumpAndSettle();
 
-    expect(find.text('Mô tả ICPC'), findsOneWidget);
+    expect(find.text('Hiến máu tình nguyện đợt 1 năm học mới'), findsOneWidget);
     provider.dispose();
   });
 }
