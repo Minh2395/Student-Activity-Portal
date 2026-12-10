@@ -12,6 +12,8 @@ public class RegistrationResponseDto
     public string? ActivityName { get; set; }
     public DateTime RegisteredAt { get; set; }
     public string Status { get; set; } = null!;
+    public bool IsPayed { get; set; }
+    public bool? IsCharged { get; set; }
 }
 
 public class CreateRegistrationDto

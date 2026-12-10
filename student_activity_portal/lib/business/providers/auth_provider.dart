@@ -51,6 +51,14 @@ class AuthProvider extends ChangeNotifier {
   bool get isLoading => _isLoading;
   String? get errorMessage => _errorMessage;
 
+  @visibleForTesting
+  void setSessionForTest(UserModel? user, String? token) {
+    _currentUser = user;
+    _token = token;
+    ApiClient.setToken(token);
+    notifyListeners();
+  }
+
   Future<bool> getRememberMePreference() async {
     final prefs = await SharedPreferences.getInstance();
     return prefs.getBool(_keyRememberMe) ?? true;

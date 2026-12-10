@@ -7,6 +7,8 @@ class RegistrationModel {
   final String? activityName;
   final DateTime registeredAt;
   final String status;
+  final bool isPayed;
+  final bool? isCharged;
 
   const RegistrationModel({
     required this.registrationId,
@@ -17,6 +19,8 @@ class RegistrationModel {
     this.activityName,
     required this.registeredAt,
     required this.status,
+    this.isPayed = false,
+    this.isCharged,
   });
 
   factory RegistrationModel.fromJson(Map<String, dynamic> json) {
@@ -29,6 +33,8 @@ class RegistrationModel {
       activityName: json['activityName'] as String?,
       registeredAt: DateTime.parse(json['registeredAt'] as String),
       status: json['status'] as String,
+      isPayed: json['isPayed'] as bool? ?? false,
+      isCharged: json['isCharged'] as bool?,
     );
   }
 
@@ -39,6 +45,8 @@ class RegistrationModel {
       'activityId': activityId,
       'registeredAt': registeredAt.toIso8601String(),
       'status': status,
+      'isPayed': isPayed,
+      'isCharged': isCharged,
     };
   }
 }

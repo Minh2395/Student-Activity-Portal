@@ -199,7 +199,7 @@ class _AddActivityPageState extends State<AddActivityPage> {
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
           content: Text(
-            widget.activityProvider.errorMessage ?? 'Không thể lưu hoạt động.',
+            widget.activityProvider.errorMessage ?? 'Could not save activity.',
           ),
           backgroundColor: Colors.red,
         ),
@@ -216,7 +216,7 @@ class _AddActivityPageState extends State<AddActivityPage> {
 
     return Scaffold(
       appBar: AppBar(
-        title: Text(_isEditing ? 'Cập nhật hoạt động' : 'Thêm hoạt động mới'),
+        title: Text(_isEditing ? 'Update Activity' : 'Add New Activity'),
       ),
       body: Padding(
         padding: const EdgeInsets.all(16),
@@ -226,7 +226,7 @@ class _AddActivityPageState extends State<AddActivityPage> {
             children: [
               DropdownButtonFormField<int>(
                 initialValue: _categoryId,
-                decoration: const InputDecoration(labelText: 'Danh mục'),
+                decoration: const InputDecoration(labelText: 'Category'),
                 items: categories
                     .map(
                       (c) => DropdownMenuItem(
@@ -237,31 +237,31 @@ class _AddActivityPageState extends State<AddActivityPage> {
                     .toList(),
                 onChanged: (val) => setState(() => _categoryId = val),
                 validator: (val) =>
-                    val == null ? 'Vui lòng chọn danh mục' : null,
+                    val == null ? 'Please select a category' : null,
               ),
               const SizedBox(height: 12),
               TextFormField(
                 controller: _nameCtrl,
-                decoration: const InputDecoration(labelText: 'Tên hoạt động'),
+                decoration: const InputDecoration(labelText: 'Activity Name'),
                 validator: (v) =>
-                    v == null || v.trim().isEmpty ? 'Nhập tên hoạt động' : null,
+                    v == null || v.trim().isEmpty ? 'Enter activity name' : null,
               ),
               const SizedBox(height: 12),
               TextFormField(
                 controller: _locationCtrl,
-                decoration: const InputDecoration(labelText: 'Địa điểm'),
+                decoration: const InputDecoration(labelText: 'Location'),
               ),
               const SizedBox(height: 12),
               TextFormField(
                 controller: _maxCtrl,
                 keyboardType: TextInputType.number,
-                decoration: const InputDecoration(labelText: 'Số lượng tối đa'),
+                decoration: const InputDecoration(labelText: 'Max Participants'),
               ),
               const SizedBox(height: 12),
               if (_isEditing) ...[
                 DropdownButtonFormField<String>(
                   initialValue: _status,
-                  decoration: const InputDecoration(labelText: 'Trạng thái'),
+                  decoration: const InputDecoration(labelText: 'Status'),
                   items: const [
                     DropdownMenuItem(value: 'Draft', child: Text('Draft')),
                     DropdownMenuItem(
@@ -286,12 +286,12 @@ class _AddActivityPageState extends State<AddActivityPage> {
               ],
               TextFormField(
                 controller: _descCtrl,
-                decoration: const InputDecoration(labelText: 'Mô tả'),
+                decoration: const InputDecoration(labelText: 'Description'),
                 maxLines: 3,
               ),
               const SizedBox(height: 12),
               const Text(
-                'Chi phí tham gia (tùy chọn)',
+                'Participation Fee (optional)',
                 style: TextStyle(fontWeight: FontWeight.w500),
               ),
               const SizedBox(height: 6),
@@ -299,14 +299,14 @@ class _AddActivityPageState extends State<AddActivityPage> {
                 spacing: 8,
                 children: [
                   ChoiceChip(
-                    label: const Text('Miễn phí'),
+                    label: const Text('Free'),
                     selected: _isCharged == false,
                     onSelected: (selected) {
                       setState(() => _isCharged = selected ? false : null);
                     },
                   ),
                   ChoiceChip(
-                    label: const Text('Tính phí'),
+                    label: const Text('Paid'),
                     selected: _isCharged == true,
                     onSelected: (selected) {
                       setState(() => _isCharged = selected ? true : null);
@@ -319,7 +319,7 @@ class _AddActivityPageState extends State<AddActivityPage> {
                 mainAxisAlignment: MainAxisAlignment.spaceBetween,
                 children: [
                   const Text(
-                    'Hình ảnh (tùy chọn)',
+                    'Images (optional)',
                     style: TextStyle(fontWeight: FontWeight.w500),
                   ),
                   ElevatedButton.icon(
@@ -332,7 +332,7 @@ class _AddActivityPageState extends State<AddActivityPage> {
                           )
                         : const Icon(Icons.add_photo_alternate),
                     label: Text(
-                      _isUploadingImages ? 'Đang tải...' : 'Thêm ảnh',
+                      _isUploadingImages ? 'Uploading...' : 'Add Image',
                     ),
                   ),
                 ],
@@ -358,7 +358,7 @@ class _AddActivityPageState extends State<AddActivityPage> {
                         overflow: TextOverflow.ellipsis,
                       ),
                       trailing: IconButton(
-                        tooltip: 'Xóa ảnh',
+                        tooltip: 'Delete Image',
                         icon: const Icon(Icons.delete, color: Colors.red),
                         onPressed: () => _removeImage(index),
                       ),
@@ -369,7 +369,7 @@ class _AddActivityPageState extends State<AddActivityPage> {
               const SizedBox(height: 12),
               ListTile(
                 contentPadding: EdgeInsets.zero,
-                title: Text('Ngày bắt đầu: ${_fmtDate(_startTime)}'),
+                title: Text('Start Date: ${_fmtDate(_startTime)}'),
                 trailing: const Icon(Icons.calendar_today),
                 onTap: () => _pickDate(_startTime, (d) {
                   setState(() {
@@ -380,7 +380,7 @@ class _AddActivityPageState extends State<AddActivityPage> {
               ),
               ListTile(
                 contentPadding: EdgeInsets.zero,
-                title: Text('Hạn đăng ký: ${_fmtDate(_deadline)}'),
+                title: Text('Registration Deadline: ${_fmtDate(_deadline)}'),
                 trailing: const Icon(Icons.calendar_today),
                 onTap: () => _pickDate(_deadline, (d) {
                   setState(() => _deadline = d);
@@ -391,8 +391,8 @@ class _AddActivityPageState extends State<AddActivityPage> {
                 onPressed: _isSaving ? null : _submit,
                 child: Text(
                   _isSaving
-                      ? 'Đang lưu...'
-                      : (_isEditing ? 'Lưu thay đổi' : 'Tạo hoạt động'),
+                      ? 'Saving...'
+                      : (_isEditing ? 'Save Changes' : 'Create Activity'),
                 ),
               ),
             ],

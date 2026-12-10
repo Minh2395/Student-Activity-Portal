@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../../../business/providers/activity_provider.dart';
+import '../../../business/providers/auth_provider.dart';
 import '../../../data/models/activity.dart';
 import '../../../data/models/registration.dart';
 import '../../widgets/activity_image_view.dart';
@@ -66,7 +67,7 @@ class _ActivityDetailPageState extends State<ActivityDetailPage> {
       setState(() => _activity = refreshed);
       ScaffoldMessenger.of(context).showSnackBar(
         const SnackBar(
-          content: Text('Cập nhật hoạt động thành công!'),
+          content: Text('Activity updated successfully!'),
           backgroundColor: Colors.green,
         ),
       );
@@ -77,14 +78,14 @@ class _ActivityDetailPageState extends State<ActivityDetailPage> {
     final confirmed = await showDialog<bool>(
       context: context,
       builder: (dialogContext) => AlertDialog(
-        title: const Text('Xác nhận xóa'),
+        title: const Text('Confirm Delete'),
         content: Text(
-          'Bạn có chắc chắn muốn xóa vĩnh viễn hoạt động "${_activity.activityName}"?',
+          'Are you sure you want to permanently delete "${_activity.activityName}"?',
         ),
         actions: [
           TextButton(
             onPressed: () => Navigator.pop(dialogContext, false),
-            child: const Text('Hủy'),
+            child: const Text('Cancel'),
           ),
           ElevatedButton(
             style: ElevatedButton.styleFrom(
@@ -92,7 +93,7 @@ class _ActivityDetailPageState extends State<ActivityDetailPage> {
               foregroundColor: Colors.white,
             ),
             onPressed: () => Navigator.pop(dialogContext, true),
-            child: const Text('Xóa'),
+            child: const Text('Delete'),
           ),
         ],
       ),
@@ -110,7 +111,7 @@ class _ActivityDetailPageState extends State<ActivityDetailPage> {
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
           content: Text(
-            widget.activityProvider.errorMessage ?? 'Không thể xóa hoạt động.',
+            widget.activityProvider.errorMessage ?? 'Could not delete activity.',
           ),
           backgroundColor: Colors.red,
         ),
@@ -153,7 +154,7 @@ class _ActivityDetailPageState extends State<ActivityDetailPage> {
     } else {
       ScaffoldMessenger.of(context).showSnackBar(
         const SnackBar(
-          content: Text('Đăng ký tham gia thành công!'),
+          content: Text('Registered successfully!'),
           backgroundColor: Colors.green,
         ),
       );
@@ -161,13 +162,65 @@ class _ActivityDetailPageState extends State<ActivityDetailPage> {
   }
 
   Future<void> _openPaymentQr(RegistrationModel registration) async {
-    await Navigator.push<bool>(
+    final paid = await Navigator.push<bool>(
       context,
       MaterialPageRoute(
         builder: (_) => PaymentQrPage(
           registration: registration,
           activityProvider: widget.activityProvider,
         ),
+      ),
+    );
+    if (paid == true && mounted) {
+      await widget.activityProvider.loadRegistrations(
+        activityId: _activity.activityId,
+      );
+    }
+  }
+
+  Future<void> _confirmCancelRegistration(
+    RegistrationModel registration, {
+    bool isAdminAction = false,
+  }) async {
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (dialogContext) => AlertDialog(
+        title: const Text('Confirm Cancellation'),
+        content: Text(
+          isAdminAction
+              ? 'Are you sure you want to cancel and delete registration for "${registration.studentName ?? 'Student #${registration.studentId}'}"?'
+              : 'Are you sure you want to cancel your registration for "${_activity.activityName}"?',
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(dialogContext, false),
+            child: const Text('No'),
+          ),
+          ElevatedButton(
+            style: ElevatedButton.styleFrom(
+              backgroundColor: Colors.red,
+              foregroundColor: Colors.white,
+            ),
+            onPressed: () => Navigator.pop(dialogContext, true),
+            child: const Text('Confirm Cancel'),
+          ),
+        ],
+      ),
+    );
+
+    if (confirmed != true || !mounted) return;
+    final ok = await widget.activityProvider.deleteRegistration(
+      registration.registrationId,
+    );
+    if (!mounted) return;
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(
+        content: Text(
+          ok
+              ? 'Registration cancelled.'
+              : widget.activityProvider.errorMessage ?? 'Could not cancel registration.',
+        ),
+        backgroundColor: ok ? Colors.green : Colors.red,
       ),
     );
   }
@@ -183,8 +236,8 @@ class _ActivityDetailPageState extends State<ActivityDetailPage> {
       SnackBar(
         content: Text(
           ok
-              ? 'Đã cập nhật trạng thái: $status'
-              : widget.activityProvider.errorMessage ?? 'Lỗi cập nhật.',
+              ? 'Updated status: $status'
+              : widget.activityProvider.errorMessage ?? 'Update failed.',
         ),
         backgroundColor: ok ? Colors.green : Colors.red,
       ),
@@ -199,22 +252,29 @@ class _ActivityDetailPageState extends State<ActivityDetailPage> {
   Widget build(BuildContext context) {
     final act = _activity;
 
-    return Scaffold(
-      appBar: AppBar(
-        title: Text(act.activityName),
-        actions: [
-          IconButton(
-            tooltip: 'Sửa hoạt động',
-            icon: const Icon(Icons.edit),
-            onPressed: _editActivity,
+    return AnimatedBuilder(
+      animation: AuthProvider.instance,
+      builder: (context, _) {
+        final isAdmin = AuthProvider.instance.isAdmin;
+
+        return Scaffold(
+          appBar: AppBar(
+            title: Text(act.activityName),
+            actions: isAdmin
+                ? [
+                    IconButton(
+                      tooltip: 'Edit Activity',
+                      icon: const Icon(Icons.edit),
+                      onPressed: _editActivity,
+                    ),
+                    IconButton(
+                      tooltip: 'Delete Activity',
+                      icon: const Icon(Icons.delete, color: Colors.red),
+                      onPressed: _deleteActivity,
+                    ),
+                  ]
+                : null,
           ),
-          IconButton(
-            tooltip: 'Xóa hoạt động',
-            icon: const Icon(Icons.delete, color: Colors.red),
-            onPressed: _deleteActivity,
-          ),
-        ],
-      ),
       body: SingleChildScrollView(
         padding: const EdgeInsets.all(16),
         child: Column(
@@ -257,7 +317,7 @@ class _ActivityDetailPageState extends State<ActivityDetailPage> {
                       Positioned(
                         left: 8,
                         child: IconButton.filled(
-                          tooltip: 'Ảnh trước',
+                          tooltip: 'Previous Image',
                           style: IconButton.styleFrom(
                             backgroundColor: Colors.black54,
                             foregroundColor: Colors.white,
@@ -271,7 +331,7 @@ class _ActivityDetailPageState extends State<ActivityDetailPage> {
                       Positioned(
                         right: 8,
                         child: IconButton.filled(
-                          tooltip: 'Ảnh tiếp theo',
+                          tooltip: 'Next Image',
                           style: IconButton.styleFrom(
                             backgroundColor: Colors.black54,
                             foregroundColor: Colors.white,
@@ -319,120 +379,215 @@ class _ActivityDetailPageState extends State<ActivityDetailPage> {
                 1: FlexColumnWidth(3),
               },
               children: [
-                _row('Danh mục', act.categoryName ?? '#${act.categoryId}'),
-                _row('Địa điểm', act.location ?? 'Chưa cập nhật'),
-                _row('Bắt đầu', _fmt(act.startTime)),
-                _row('Kết thúc', _fmt(act.endTime)),
-                _row('Hạn đăng ký', _fmt(act.registrationDeadline)),
+                _row('Category', act.categoryName ?? '#${act.categoryId}'),
+                _row('Location', act.location ?? 'Not updated'),
+                _row('Start Time', _fmt(act.startTime)),
+                _row('End Time', _fmt(act.endTime)),
+                _row('Deadline', _fmt(act.registrationDeadline)),
                 _row(
-                  'Số lượng',
+                  'Participants',
                   '${act.currentParticipants}/${act.maxParticipants}',
                 ),
                 _row(
-                  'Chi phí',
+                  'Fee',
                   act.isCharged == null
-                      ? 'Chưa cập nhật'
-                      : (act.isCharged! ? 'Tính phí' : 'Miễn phí'),
+                      ? 'Not updated'
+                      : (act.isCharged! ? 'Paid' : 'Free'),
                 ),
-                _row('Trạng thái', act.status),
+                _row('Status', act.status),
               ],
             ),
             const SizedBox(height: 16),
             const Divider(),
-            SizedBox(
-              width: double.infinity,
-              child: ElevatedButton.icon(
-                onPressed: _registerCurrentUser,
-                icon: Icon(
-                  act.isCharged == true ? Icons.qr_code_2 : Icons.how_to_reg,
+            if (isAdmin)
+              SizedBox(
+                width: double.infinity,
+                child: OutlinedButton.icon(
+                  onPressed: _openStudentSearch,
+                  icon: const Icon(Icons.person_search),
+                  label: const Text('Search & Register Student'),
                 ),
-                label: Text(
-                  act.isCharged == true
-                      ? 'Đăng ký & Thanh toán QR'
-                      : 'Đăng ký tham gia',
-                ),
-              ),
-            ),
-            const SizedBox(height: 8),
-            SizedBox(
-              width: double.infinity,
-              child: OutlinedButton.icon(
-                onPressed: _openStudentSearch,
-                icon: const Icon(Icons.person_search),
-                label: const Text('Tìm & đăng ký sinh viên tham gia'),
-              ),
-            ),
-            const SizedBox(height: 20),
-            Text(
-              'Danh sách đăng ký',
-              style: Theme.of(context).textTheme.titleMedium,
-            ),
-            const SizedBox(height: 8),
-            AnimatedBuilder(
-              animation: widget.activityProvider,
-              builder: (context, _) {
-                final regs = widget.activityProvider.registrations;
-                if (regs.isEmpty) {
-                  return const Text('Chưa có sinh viên nào đăng ký.');
-                }
-                return ListView.separated(
-                  shrinkWrap: true,
-                  physics: const NeverScrollableScrollPhysics(),
-                  itemCount: regs.length,
-                  separatorBuilder: (_, _) => const SizedBox(height: 6),
-                  itemBuilder: (context, index) {
-                    final r = regs[index];
-                    return Card(
-                      child: ListTile(
-                        title: Text(
-                          '${r.studentCode ?? ''} ${r.studentName ?? 'SV #${r.studentId}'}',
+              )
+            else
+              AnimatedBuilder(
+                animation: widget.activityProvider,
+                builder: (context, _) {
+                  final regs = widget.activityProvider.registrations
+                      .where((r) => r.activityId == act.activityId)
+                      .toList();
+                  final myReg = regs.isNotEmpty ? regs.first : null;
+
+                  if (myReg == null) {
+                    return SizedBox(
+                      width: double.infinity,
+                      child: ElevatedButton.icon(
+                        onPressed: _registerCurrentUser,
+                        icon: Icon(
+                          act.isCharged == true
+                              ? Icons.qr_code_2
+                              : Icons.how_to_reg,
                         ),
-                        subtitle: Text('Trạng thái: ${r.status}'),
-                        trailing: Row(
-                          mainAxisSize: MainAxisSize.min,
-                          children: [
-                            if (act.isCharged == true && r.status == 'Pending')
-                              IconButton(
-                                tooltip: 'Pay via QR',
-                                icon: const Icon(
-                                  Icons.qr_code_2,
-                                  color: Colors.blue,
-                                ),
-                                onPressed: () => _openPaymentQr(r),
-                              ),
-                            PopupMenuButton<String>(
-                              onSelected: (status) =>
-                                  _updateStatus(r.registrationId, status),
-                              itemBuilder: (_) => const [
-                                PopupMenuItem(
-                                  value: 'Approved',
-                                  child: Text('Duyệt (Approved)'),
-                                ),
-                                PopupMenuItem(
-                                  value: 'Rejected',
-                                  child: Text('Từ chối (Rejected)'),
-                                ),
-                                PopupMenuItem(
-                                  value: 'Attended',
-                                  child: Text('Điểm danh (Attended)'),
-                                ),
-                                PopupMenuItem(
-                                  value: 'Cancelled',
-                                  child: Text('Hủy (Cancelled)'),
-                                ),
-                              ],
-                            ),
-                          ],
+                        label: Text(
+                          act.isCharged == true
+                              ? 'Register & Pay via QR'
+                              : 'Register',
                         ),
                       ),
                     );
-                  },
-                );
-              },
-            ),
+                  }
+
+                  return Row(
+                    children: [
+                      Expanded(
+                        child: OutlinedButton.icon(
+                          style: OutlinedButton.styleFrom(
+                            foregroundColor: Colors.red,
+                          ),
+                          onPressed: () => _confirmCancelRegistration(myReg),
+                          icon: const Icon(Icons.cancel_outlined),
+                          label: const Text('Cancel Registration'),
+                        ),
+                      ),
+                      if (act.isCharged == true) ...[
+                        const SizedBox(width: 8),
+                        if (myReg.isPayed)
+                          Expanded(
+                            child: Container(
+                              padding: const EdgeInsets.symmetric(
+                                vertical: 10,
+                                horizontal: 12,
+                              ),
+                              decoration: BoxDecoration(
+                                color: Colors.green.shade50,
+                                borderRadius: BorderRadius.circular(8),
+                                border: Border.all(color: Colors.green),
+                              ),
+                              child: const Row(
+                                mainAxisAlignment: MainAxisAlignment.center,
+                                children: [
+                                  Icon(
+                                    Icons.check_circle,
+                                    color: Colors.green,
+                                    size: 18,
+                                  ),
+                                  SizedBox(width: 6),
+                                  Text(
+                                    'Paid',
+                                    style: TextStyle(
+                                      color: Colors.green,
+                                      fontWeight: FontWeight.bold,
+                                    ),
+                                  ),
+                                ],
+                              ),
+                            ),
+                          )
+                        else
+                          Expanded(
+                            child: ElevatedButton.icon(
+                              onPressed: () => _openPaymentQr(myReg),
+                              icon: const Icon(Icons.qr_code_2),
+                              label: const Text('Pay via QR'),
+                            ),
+                          ),
+                      ],
+                    ],
+                  );
+                },
+              ),
+            if (isAdmin) ...[
+              const SizedBox(height: 20),
+              Text(
+                'Registrations',
+                style: Theme.of(context).textTheme.titleMedium,
+              ),
+              const SizedBox(height: 8),
+              AnimatedBuilder(
+                animation: widget.activityProvider,
+                builder: (context, _) {
+                  final regs = widget.activityProvider.registrations;
+                  if (regs.isEmpty) {
+                    return const Text('No students registered yet.');
+                  }
+                  return ListView.separated(
+                    shrinkWrap: true,
+                    physics: const NeverScrollableScrollPhysics(),
+                    itemCount: regs.length,
+                    separatorBuilder: (_, _) => const SizedBox(height: 6),
+                    itemBuilder: (context, index) {
+                      final r = regs[index];
+                      final paymentText = act.isCharged == true
+                          ? ' • ${r.isPayed ? 'Paid' : 'Unpaid'}'
+                          : '';
+                      return Card(
+                        child: ListTile(
+                          title: Text(
+                            '${r.studentCode ?? ''} ${r.studentName ?? 'Student #${r.studentId}'}',
+                          ),
+                          subtitle: Text('Status: ${r.status}$paymentText'),
+                          trailing: Row(
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
+                              if (act.isCharged == true && !r.isPayed)
+                                IconButton(
+                                  tooltip: 'Pay via QR',
+                                  icon: const Icon(
+                                    Icons.qr_code_2,
+                                    color: Colors.blue,
+                                  ),
+                                  onPressed: () => _openPaymentQr(r),
+                                ),
+                              PopupMenuButton<String>(
+                                onSelected: (status) {
+                                  if (status == 'Delete') {
+                                    _confirmCancelRegistration(
+                                      r,
+                                      isAdminAction: true,
+                                    );
+                                  } else {
+                                    _updateStatus(r.registrationId, status);
+                                  }
+                                },
+                                itemBuilder: (_) => const [
+                                  PopupMenuItem(
+                                    value: 'Pending',
+                                    child: Text('Pending'),
+                                  ),
+                                  PopupMenuItem(
+                                    value: 'Approved',
+                                    child: Text('Approve'),
+                                  ),
+                                  PopupMenuItem(
+                                    value: 'Rejected',
+                                    child: Text('Reject'),
+                                  ),
+                                  PopupMenuItem(
+                                    value: 'Attended',
+                                    child: Text('Attended'),
+                                  ),
+                                  PopupMenuItem(
+                                    value: 'Delete',
+                                    child: Text(
+                                      'Cancel (Delete)',
+                                      style: TextStyle(color: Colors.red),
+                                    ),
+                                  ),
+                                ],
+                              ),
+                            ],
+                          ),
+                        ),
+                      );
+                    },
+                  );
+                },
+              ),
+            ],
           ],
         ),
       ),
+    );
+      },
     );
   }
 

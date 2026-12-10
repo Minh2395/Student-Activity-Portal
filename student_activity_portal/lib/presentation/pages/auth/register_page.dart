@@ -53,7 +53,7 @@ class _RegisterPageState extends State<RegisterPage> {
     } else {
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
-          content: Text(auth.errorMessage ?? 'Đăng ký thất bại'),
+          content: Text(auth.errorMessage ?? 'Registration failed'),
           backgroundColor: Colors.red,
         ),
       );
@@ -64,7 +64,7 @@ class _RegisterPageState extends State<RegisterPage> {
   Widget build(BuildContext context) {
     return Scaffold(
       appBar: AppBar(
-        title: const Text('Đăng ký tài khoản'),
+        title: const Text('Create Account'),
         centerTitle: true,
       ),
       body: Center(
@@ -78,23 +78,23 @@ class _RegisterPageState extends State<RegisterPage> {
                 TextFormField(
                   controller: _fullNameController,
                   decoration: const InputDecoration(
-                    labelText: 'Họ và tên *',
+                    labelText: 'Full Name *',
                     prefixIcon: Icon(Icons.badge),
                     border: OutlineInputBorder(),
                   ),
                   validator: (v) =>
-                      (v == null || v.trim().isEmpty) ? 'Vui lòng nhập họ tên' : null,
+                      (v == null || v.trim().isEmpty) ? 'Please enter full name' : null,
                 ),
                 const SizedBox(height: 14),
                 TextFormField(
                   controller: _usernameController,
                   decoration: const InputDecoration(
-                    labelText: 'Tên đăng nhập *',
+                    labelText: 'Username *',
                     prefixIcon: Icon(Icons.person),
                     border: OutlineInputBorder(),
                   ),
                   validator: (v) => (v == null || v.trim().isEmpty)
-                      ? 'Vui lòng nhập tên đăng nhập'
+                      ? 'Please enter username'
                       : null,
                 ),
                 const SizedBox(height: 14),
@@ -108,10 +108,10 @@ class _RegisterPageState extends State<RegisterPage> {
                   ),
                   validator: (v) {
                     if (v == null || v.trim().isEmpty) {
-                      return 'Vui lòng nhập email';
+                      return 'Please enter email';
                     }
                     if (!v.contains('@')) {
-                      return 'Email không hợp lệ';
+                      return 'Invalid email';
                     }
                     return null;
                   },
@@ -121,7 +121,7 @@ class _RegisterPageState extends State<RegisterPage> {
                   controller: _phoneController,
                   keyboardType: TextInputType.phone,
                   decoration: const InputDecoration(
-                    labelText: 'Số điện thoại',
+                    labelText: 'Phone Number',
                     prefixIcon: Icon(Icons.phone),
                     border: OutlineInputBorder(),
                   ),
@@ -131,7 +131,7 @@ class _RegisterPageState extends State<RegisterPage> {
                   controller: _passwordController,
                   obscureText: _obscurePassword,
                   decoration: InputDecoration(
-                    labelText: 'Mật khẩu (tối thiểu 6 ký tự) *',
+                    labelText: 'Password (min 6 characters) *',
                     prefixIcon: const Icon(Icons.lock),
                     border: const OutlineInputBorder(),
                     suffixIcon: IconButton(
@@ -146,8 +146,8 @@ class _RegisterPageState extends State<RegisterPage> {
                     ),
                   ),
                   validator: (v) {
-                    if (v == null || v.isEmpty) return 'Vui lòng nhập mật khẩu';
-                    if (v.length < 6) return 'Mật khẩu ít nhất 6 ký tự';
+                    if (v == null || v.isEmpty) return 'Please enter password';
+                    if (v.length < 6) return 'Password must be at least 6 characters';
                     return null;
                   },
                 ),
@@ -156,13 +156,13 @@ class _RegisterPageState extends State<RegisterPage> {
                   controller: _confirmPasswordController,
                   obscureText: _obscurePassword,
                   decoration: const InputDecoration(
-                    labelText: 'Nhập lại mật khẩu *',
+                    labelText: 'Confirm Password *',
                     prefixIcon: Icon(Icons.lock_outline),
                     border: OutlineInputBorder(),
                   ),
                   validator: (v) {
                     if (v != _passwordController.text) {
-                      return 'Mật khẩu nhập lại không khớp';
+                      return 'Passwords do not match';
                     }
                     return null;
                   },
@@ -184,7 +184,7 @@ class _RegisterPageState extends State<RegisterPage> {
                               child: CircularProgressIndicator(strokeWidth: 2),
                             )
                           : const Text(
-                              'Đăng ký',
+                              'Register',
                               style: TextStyle(fontSize: 16),
                             ),
                     );
@@ -193,7 +193,7 @@ class _RegisterPageState extends State<RegisterPage> {
                 const SizedBox(height: 12),
                 TextButton(
                   onPressed: () => Navigator.of(context).pop(),
-                  child: const Text('Đã có tài khoản? Đăng nhập'),
+                  child: const Text('Already have an account? Login'),
                 ),
               ],
             ),

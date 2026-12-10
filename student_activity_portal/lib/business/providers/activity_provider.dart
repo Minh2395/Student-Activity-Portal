@@ -246,6 +246,19 @@ class ActivityProvider extends ChangeNotifier {
     }
   }
 
+  Future<ActivityModel?> getActivityById(int id) async {
+    for (final act in _activities) {
+      if (act.activityId == id) return act;
+    }
+    try {
+      return await _activityRepo.getActivityById(id);
+    } catch (e) {
+      _errorMessage = e.toString().replaceFirst('Exception: ', '');
+      notifyListeners();
+      return null;
+    }
+  }
+
   Future<void> loadRegistrations({int? activityId, int? studentId}) async {
     _errorMessage = null;
     try {
@@ -318,6 +331,8 @@ class ActivityProvider extends ChangeNotifier {
           activityName: current.activityName,
           registeredAt: current.registeredAt,
           status: receipt.status,
+          isPayed: receipt.isPayed,
+          isCharged: current.isCharged,
         );
       }
       await loadActivities();
@@ -326,6 +341,20 @@ class ActivityProvider extends ChangeNotifier {
       _errorMessage = e.toString().replaceFirst('Exception: ', '');
       notifyListeners();
       return null;
+    }
+  }
+
+  Future<bool> deleteRegistration(int registrationId) async {
+    _errorMessage = null;
+    try {
+      await _registrationRepo.deleteRegistration(registrationId);
+      _registrations.removeWhere((r) => r.registrationId == registrationId);
+      await loadActivities();
+      return true;
+    } catch (e) {
+      _errorMessage = e.toString().replaceFirst('Exception: ', '');
+      notifyListeners();
+      return false;
     }
   }
 

@@ -66,16 +66,16 @@ class _MainNavigationPageState extends State<MainNavigationPage> {
         final navItems = <BottomNavigationBarItem>[
           const BottomNavigationBarItem(
             icon: Icon(Icons.event_note),
-            label: 'Hoạt động',
+            label: 'Activities',
           ),
           if (isAdmin)
             const BottomNavigationBarItem(
               icon: Icon(Icons.people),
-              label: 'Sinh viên',
+              label: 'Students',
             ),
           const BottomNavigationBarItem(
             icon: Icon(Icons.notifications),
-            label: 'Thông báo',
+            label: 'Notifications',
           ),
         ];
 
@@ -92,7 +92,7 @@ class _MainNavigationPageState extends State<MainNavigationPage> {
             actions: [
               IconButton(
                 icon: const Icon(Icons.logout),
-                tooltip: 'Đăng xuất',
+                tooltip: 'Logout',
                 onPressed: _handleLogout,
               ),
             ],

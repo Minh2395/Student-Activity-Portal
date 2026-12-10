@@ -34,14 +34,16 @@ void main() {
   test('PaymentReceiptModel parses JSON correctly', () {
     final receipt = PaymentReceiptModel.fromJson({
       'registrationId': 12,
-      'status': 'Approved',
+      'status': 'Pending',
+      'isPayed': true,
       'paymentMethod': 'VietQR',
       'transactionCode': 'SIM-ABC123DEF456',
       'paidAt': '2026-12-09T12:00:00Z',
     });
 
     expect(receipt.registrationId, 12);
-    expect(receipt.status, 'Approved');
+    expect(receipt.status, 'Pending');
+    expect(receipt.isPayed, true);
     expect(receipt.paymentMethod, 'VietQR');
     expect(receipt.transactionCode, 'SIM-ABC123DEF456');
   });
@@ -51,7 +53,8 @@ void main() {
       if (request.method == 'POST' && request.url.path.endsWith('/registrations/7/pay')) {
         return utf8Json({
           'registrationId': 7,
-          'status': 'Approved',
+          'status': 'Pending',
+          'isPayed': true,
           'paymentMethod': 'VietQR',
           'transactionCode': 'SIM-112233445566',
           'paidAt': '2026-12-09T12:30:00Z',
@@ -66,19 +69,21 @@ void main() {
     final receipt = await repo.simulatePayment(7);
 
     expect(receipt.registrationId, 7);
-    expect(receipt.status, 'Approved');
+    expect(receipt.status, 'Pending');
+    expect(receipt.isPayed, true);
     expect(receipt.transactionCode, 'SIM-112233445566');
     repo.dispose();
   });
 
-  testWidgets('PaymentQrPage displays QR code and transitions to Payment Successful', (
+  testWidgets('PaymentQrPage displays Vietnamese QR UI and transitions to Thanh toán thành công', (
     WidgetTester tester,
   ) async {
     final mockClient = MockClient((request) async {
       if (request.method == 'POST' && request.url.path.endsWith('/registrations/5/pay')) {
         return utf8Json({
           'registrationId': 5,
-          'status': 'Approved',
+          'status': 'Pending',
+          'isPayed': true,
           'paymentMethod': 'VietQR',
           'transactionCode': 'SIM-998877665544',
           'paidAt': '2026-12-09T13:00:00Z',
@@ -109,6 +114,8 @@ void main() {
       activityName: 'ICPC Contest',
       registeredAt: DateTime(2026, 12, 9),
       status: 'Pending',
+      isPayed: false,
+      isCharged: true,
     );
 
     await tester.pumpWidget(

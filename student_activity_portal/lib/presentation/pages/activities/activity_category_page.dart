@@ -24,19 +24,19 @@ class _ActivityCategoryPageState extends State<ActivityCategoryPage> {
       context: context,
       builder: (dialogContext) => AlertDialog(
         title: Text(
-          existing == null ? 'Thêm danh mục' : 'Cập nhật danh mục',
+          existing == null ? 'Add Category' : 'Update Category',
         ),
         content: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
             TextField(
               controller: nameCtrl,
-              decoration: const InputDecoration(labelText: 'Tên danh mục'),
+              decoration: const InputDecoration(labelText: 'Category Name'),
             ),
             const SizedBox(height: 8),
             TextField(
               controller: descCtrl,
-              decoration: const InputDecoration(labelText: 'Mô tả'),
+              decoration: const InputDecoration(labelText: 'Description'),
               maxLines: 2,
             ),
           ],
@@ -44,11 +44,11 @@ class _ActivityCategoryPageState extends State<ActivityCategoryPage> {
         actions: [
           TextButton(
             onPressed: () => Navigator.pop(dialogContext, false),
-            child: const Text('Hủy'),
+            child: const Text('Cancel'),
           ),
           ElevatedButton(
             onPressed: () => Navigator.pop(dialogContext, true),
-            child: const Text('Lưu'),
+            child: const Text('Save'),
           ),
         ],
       ),
@@ -78,8 +78,8 @@ class _ActivityCategoryPageState extends State<ActivityCategoryPage> {
       SnackBar(
         content: Text(
           ok
-              ? 'Lưu danh mục thành công.'
-              : widget.activityProvider.errorMessage ?? 'Lỗi lưu danh mục.',
+              ? 'Category saved successfully.'
+              : widget.activityProvider.errorMessage ?? 'Failed to save category.',
         ),
         backgroundColor: ok ? Colors.green : Colors.red,
       ),
@@ -97,8 +97,8 @@ class _ActivityCategoryPageState extends State<ActivityCategoryPage> {
       SnackBar(
         content: Text(
           ok
-              ? 'Đã xóa danh mục ${category.categoryName}.'
-              : widget.activityProvider.errorMessage ?? 'Không thể xóa danh mục.',
+              ? 'Deleted category ${category.categoryName}.'
+              : widget.activityProvider.errorMessage ?? 'Could not delete category.',
         ),
         backgroundColor: ok ? Colors.green : Colors.red,
       ),
@@ -113,7 +113,7 @@ class _ActivityCategoryPageState extends State<ActivityCategoryPage> {
         final isAdmin = AuthProvider.instance.isAdmin;
 
         return Scaffold(
-          appBar: AppBar(title: const Text('Danh mục hoạt động')),
+          appBar: AppBar(title: const Text('Activity Categories')),
           floatingActionButton: isAdmin
               ? FloatingActionButton(
                   heroTag: 'add_category_fab',
@@ -126,7 +126,7 @@ class _ActivityCategoryPageState extends State<ActivityCategoryPage> {
             builder: (context, _) {
               final categories = widget.activityProvider.categories;
               if (categories.isEmpty) {
-                return const Center(child: Text('Chưa có danh mục nào.'));
+                return const Center(child: Text('No categories found.'));
               }
               return ListView.separated(
                 padding: const EdgeInsets.all(12),
@@ -136,6 +136,7 @@ class _ActivityCategoryPageState extends State<ActivityCategoryPage> {
                   final item = categories[index];
                   return Card(
                     child: ListTile(
+                      onTap: () => Navigator.pop(context, item.categoryId),
                       leading: const Icon(Icons.category, color: Colors.blue),
                       title: Text(item.categoryName),
                       subtitle: item.description != null
