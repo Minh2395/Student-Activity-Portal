@@ -55,7 +55,7 @@ The ASP.NET Core backend is responsible for handling HTTP requests, validating d
 - View the student list.
 - Add new student records.
 - Edit student information.
-- Soft-delete students by deactivating their accounts.
+- Delete students from database.
 - Synchronize data with SQL Server through the API.
 
 ### Planned Features

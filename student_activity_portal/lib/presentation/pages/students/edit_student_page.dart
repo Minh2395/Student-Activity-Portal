@@ -78,7 +78,7 @@ class _EditStudentPageState extends State<EditStudentPage> {
         SnackBar(
           content: Text(
             widget.studentProvider.errorMessage ??
-                'Cập nhật sinh viên thất bại.',
+                'Failed to update student.',
           ),
           backgroundColor: Colors.red,
         ),
@@ -106,7 +106,7 @@ class _EditStudentPageState extends State<EditStudentPage> {
         validator: requiredField
             ? (value) {
                 if (value == null || value.trim().isEmpty) {
-                  return 'Vui lòng nhập $label';
+                  return 'Please enter $label';
                 }
                 return null;
               }
@@ -118,7 +118,7 @@ class _EditStudentPageState extends State<EditStudentPage> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      appBar: AppBar(title: const Text('Chỉnh sửa sinh viên')),
+      appBar: AppBar(title: const Text('Edit Student')),
       body: SingleChildScrollView(
         padding: const EdgeInsets.all(16),
         child: Form(
@@ -126,7 +126,7 @@ class _EditStudentPageState extends State<EditStudentPage> {
           child: Column(
             children: [
               _buildTextField(
-                label: 'Họ và tên',
+                label: 'Full Name',
                 controller: _fullNameController,
                 icon: Icons.person,
                 requiredField: true,
@@ -139,18 +139,18 @@ class _EditStudentPageState extends State<EditStudentPage> {
                 keyboardType: TextInputType.emailAddress,
               ),
               _buildTextField(
-                label: 'Số điện thoại',
+                label: 'Phone Number',
                 controller: _phoneController,
                 icon: Icons.phone,
                 keyboardType: TextInputType.phone,
               ),
               _buildTextField(
-                label: 'Lớp',
+                label: 'Class',
                 controller: _classController,
                 icon: Icons.class_,
               ),
               _buildTextField(
-                label: 'Chuyên ngành',
+                label: 'Major',
                 controller: _majorController,
                 icon: Icons.school,
               ),
@@ -173,7 +173,7 @@ class _EditStudentPageState extends State<EditStudentPage> {
                             )
                           : const Icon(Icons.save),
                       label: Text(
-                        isUpdating ? 'Đang cập nhật...' : 'Lưu thay đổi',
+                        isUpdating ? 'Updating...' : 'Save Changes',
                       ),
                     );
                   },

@@ -44,7 +44,7 @@ class _StudentListPageState extends State<StudentListPage> {
     if (result == true) {
       ScaffoldMessenger.of(context).showSnackBar(
         const SnackBar(
-          content: Text('Cập nhật sinh viên thành công.'),
+          content: Text('Student updated successfully.'),
           backgroundColor: Colors.green,
         ),
       );
@@ -68,7 +68,7 @@ class _StudentListPageState extends State<StudentListPage> {
 
       ScaffoldMessenger.of(context).showSnackBar(
         const SnackBar(
-          content: Text('Thêm sinh viên thành công!'),
+          content: Text('Student added successfully!'),
           backgroundColor: Colors.green,
         ),
       );
@@ -79,15 +79,15 @@ class _StudentListPageState extends State<StudentListPage> {
     final confirmed = await showDialog<bool>(
       context: context,
       builder: (dialogContext) => AlertDialog(
-        title: const Text('Xác nhận xóa'),
+        title: const Text('Confirm Delete'),
         content: Text(
-          'Bạn có chắc chắn muốn vô hiệu hóa sinh viên '
+          'Are you sure you want to delete student '
           '${student.fullName}?',
         ),
         actions: [
           TextButton(
             onPressed: () => Navigator.pop(dialogContext, false),
-            child: const Text('Hủy'),
+            child: const Text('Cancel'),
           ),
           ElevatedButton(
             style: ElevatedButton.styleFrom(
@@ -95,7 +95,7 @@ class _StudentListPageState extends State<StudentListPage> {
               foregroundColor: Colors.white,
             ),
             onPressed: () => Navigator.pop(dialogContext, true),
-            child: const Text('Xác nhận'),
+            child: const Text('Confirm'),
           ),
         ],
       ),
@@ -111,8 +111,8 @@ class _StudentListPageState extends State<StudentListPage> {
       SnackBar(
         content: Text(
           success
-              ? 'Đã vô hiệu hóa sinh viên ${student.fullName}.'
-              : _studentProvider.errorMessage ?? 'Không thể xóa sinh viên.',
+              ? 'Deleted student ${student.fullName}.'
+              : _studentProvider.errorMessage ?? 'Could not delete student.',
         ),
         backgroundColor: success ? Colors.green : Colors.red,
       ),
@@ -123,7 +123,7 @@ class _StudentListPageState extends State<StudentListPage> {
   Widget build(BuildContext context) {
     return Scaffold(
       appBar: AppBar(
-        title: const Text('Danh sách sinh viên'),
+        title: const Text('Student List'),
         centerTitle: true,
       ),
       body: ListenableBuilder(
@@ -143,7 +143,7 @@ class _StudentListPageState extends State<StudentListPage> {
                   const SizedBox(height: 12),
                   ElevatedButton(
                     onPressed: _studentProvider.loadStudents,
-                    child: const Text('Thử lại'),
+                    child: const Text('Retry'),
                   ),
                 ],
               ),
@@ -161,7 +161,7 @@ class _StudentListPageState extends State<StudentListPage> {
                   SizedBox(height: 180),
                   Icon(Icons.people_outline, size: 64, color: Colors.grey),
                   SizedBox(height: 12),
-                  Center(child: Text('Chưa có dữ liệu sinh viên.')),
+                  Center(child: Text('No student data found.')),
                 ],
               ),
             );
@@ -180,8 +180,9 @@ class _StudentListPageState extends State<StudentListPage> {
         },
       ),
       floatingActionButton: FloatingActionButton(
+        heroTag: 'add_student_fab',
         onPressed: _openAddStudentPage,
-        tooltip: 'Thêm sinh viên',
+        tooltip: 'Add Student',
         child: const Icon(Icons.add),
       ),
     );
@@ -206,7 +207,7 @@ class _StudentListPageState extends State<StudentListPage> {
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             Text('MSSV: ${student.studentCode}'),
-            Text('Lớp: ${student.className ?? 'Chưa cập nhật'}'),
+            Text('Class: ${student.className ?? 'Not updated'}'),
             Text('Email: ${student.email}'),
           ],
         ),
@@ -216,12 +217,12 @@ class _StudentListPageState extends State<StudentListPage> {
           children: [
             IconButton(
               icon: const Icon(Icons.edit, color: Colors.blue),
-              tooltip: 'Chỉnh sửa',
+              tooltip: 'Edit',
               onPressed: () => _editStudent(student),
             ),
             IconButton(
               icon: const Icon(Icons.delete, color: Colors.red),
-              tooltip: 'Xóa',
+              tooltip: 'Delete',
               onPressed: () => _deleteStudent(student),
             ),
           ],
