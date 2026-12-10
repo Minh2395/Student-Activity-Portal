@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import 'business/providers/auth_provider.dart';
+import 'data/datasources/local/db_helper.dart';
 import 'presentation/pages/activities/activity_list_page.dart';
 import 'presentation/pages/auth/login_page.dart';
 import 'presentation/pages/notifications/notification_list_page.dart';
@@ -8,6 +9,7 @@ import 'presentation/pages/students/student_list_page.dart';
 
 void main() async {
   WidgetsFlutterBinding.ensureInitialized();
+  DbHelper.ensureFfiInitialized();
   await AuthProvider.instance.tryAutoLogin();
   runApp(const StudentActivityPortalApp());
 }
