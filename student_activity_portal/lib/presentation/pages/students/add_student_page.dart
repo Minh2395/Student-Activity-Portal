@@ -45,20 +45,20 @@ class _AddStudentPageState extends State<AddStudentPage> {
 
   String? _validateRequired(String? value, String fieldName, {int? maxLength}) {
     if (value == null || value.trim().isEmpty) {
-      return 'Vui lòng nhập $fieldName';
+      return 'Please enter $fieldName';
     }
     if (maxLength != null && value.trim().length > maxLength) {
-      return '$fieldName tối đa $maxLength ký tự';
+      return '$fieldName must be at most $maxLength characters';
     }
     return null;
   }
 
   String? _validatePassword(String? value) {
     if (value == null || value.isEmpty) {
-      return 'Vui lòng nhập mật khẩu';
+      return 'Please enter password';
     }
     if (value.length < 8) {
-      return 'Mật khẩu phải có ít nhất 8 ký tự';
+      return 'Password must be at least 8 characters';
     }
     return null;
   }
@@ -68,7 +68,7 @@ class _AddStudentPageState extends State<AddStudentPage> {
     if (req != null) return req;
     final emailRegex = RegExp(r'^[^@\s]+@[^@\s]+\.[^@\s]+$');
     if (!emailRegex.hasMatch(value!.trim())) {
-      return 'Vui lòng nhập email đúng định dạng. VD: sv01@hcmunre.edu.vn';
+      return 'Please enter a valid email. e.g. sv01@hcmunre.edu.vn';
     }
     return null;
   }
@@ -118,7 +118,7 @@ class _AddStudentPageState extends State<AddStudentPage> {
       Navigator.pop(context, true);
     } else {
       final rawMsg =
-          (widget.studentProvider.errorMessage ?? 'Không thể thêm sinh viên.')
+          (widget.studentProvider.errorMessage ?? 'Could not add student.')
               .replaceFirst('Exception: ', '');
       final lower = rawMsg.toLowerCase();
 
@@ -128,7 +128,7 @@ class _AddStudentPageState extends State<AddStudentPage> {
       } else if (lower.contains('email')) {
         setState(() => _emailError = rawMsg);
         _scrollToTop();
-      } else if (lower.contains('mã sinh viên')) {
+      } else if (lower.contains('mã sinh viên') || lower.contains('student code')) {
         setState(() => _studentCodeError = rawMsg);
         _scrollToTop();
       } else {
@@ -173,7 +173,7 @@ class _AddStudentPageState extends State<AddStudentPage> {
                     if (maxLength != null &&
                         value != null &&
                         value.trim().length > maxLength) {
-                      return '$fieldName tối đa $maxLength ký tự';
+                      return '$fieldName must be at most $maxLength characters';
                     }
                     return null;
                   }),
@@ -184,7 +184,7 @@ class _AddStudentPageState extends State<AddStudentPage> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      appBar: AppBar(title: const Text('Thêm sinh viên')),
+      appBar: AppBar(title: const Text('Add Student')),
       body: ListenableBuilder(
         listenable: widget.studentProvider,
         builder: (context, child) {
@@ -195,23 +195,23 @@ class _AddStudentPageState extends State<AddStudentPage> {
               padding: const EdgeInsets.all(20),
               children: [
                 const Text(
-                  'Thông tin tài khoản',
+                  'Account Information',
                   style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold),
                 ),
                 const SizedBox(height: 16),
 
                 _buildTextField(
-                  label: 'Tên đăng nhập *',
+                  label: 'Username *',
                   controller: _usernameController,
-                  fieldName: 'tên đăng nhập',
+                  fieldName: 'username',
                   serverError: _usernameError,
                   maxLength: 50,
                 ),
 
                 _buildTextField(
-                  label: 'Mật khẩu *',
+                  label: 'Password *',
                   controller: _passwordController,
-                  fieldName: 'mật khẩu',
+                  fieldName: 'password',
                   obscureText: _obscurePassword,
                   validator: _validatePassword,
                   suffixIcon: IconButton(
@@ -230,15 +230,15 @@ class _AddStudentPageState extends State<AddStudentPage> {
 
                 const SizedBox(height: 8),
                 const Text(
-                  'Thông tin sinh viên',
+                  'Student Information',
                   style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold),
                 ),
                 const SizedBox(height: 16),
 
                 _buildTextField(
-                  label: 'Họ và tên *',
+                  label: 'Full Name *',
                   controller: _fullNameController,
-                  fieldName: 'họ và tên',
+                  fieldName: 'full name',
                 ),
 
                 _buildTextField(
@@ -251,33 +251,33 @@ class _AddStudentPageState extends State<AddStudentPage> {
                 ),
 
                 _buildTextField(
-                  label: 'Số điện thoại',
+                  label: 'Phone Number',
                   controller: _phoneController,
-                  fieldName: 'số điện thoại',
+                  fieldName: 'phone number',
                   required: false,
                   keyboardType: TextInputType.phone,
                   maxLength: 15,
                 ),
 
                 _buildTextField(
-                  label: 'Mã sinh viên *',
+                  label: 'Student Code *',
                   controller: _studentCodeController,
-                  fieldName: 'mã sinh viên',
+                  fieldName: 'student code',
                   serverError: _studentCodeError,
                   maxLength: 20,
                 ),
 
                 _buildTextField(
-                  label: 'Lớp',
+                  label: 'Class',
                   controller: _classController,
-                  fieldName: 'lớp',
+                  fieldName: 'class',
                   required: false,
                 ),
 
                 _buildTextField(
-                  label: 'Chuyên ngành',
+                  label: 'Major',
                   controller: _majorController,
-                  fieldName: 'chuyên ngành',
+                  fieldName: 'major',
                   required: false,
                 ),
 
@@ -298,8 +298,8 @@ class _AddStudentPageState extends State<AddStudentPage> {
                         : const Icon(Icons.save),
                     label: Text(
                       widget.studentProvider.isCreating
-                          ? 'Đang lưu...'
-                          : 'Thêm sinh viên',
+                          ? 'Saving...'
+                          : 'Add Student',
                     ),
                   ),
                 ),

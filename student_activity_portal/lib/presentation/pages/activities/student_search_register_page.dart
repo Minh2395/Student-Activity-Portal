@@ -114,8 +114,8 @@ class _StudentSearchRegisterPageState extends State<StudentSearchRegisterPage> {
       SnackBar(
         content: Text(
           ok
-              ? 'Đã đăng ký cho ${student.fullName}!'
-              : widget.activityProvider.errorMessage ?? 'Đăng ký thất bại.',
+              ? 'Registered ${student.fullName}!'
+              : widget.activityProvider.errorMessage ?? 'Registration failed.',
         ),
         backgroundColor: ok ? Colors.green : Colors.red,
       ),
@@ -128,7 +128,7 @@ class _StudentSearchRegisterPageState extends State<StudentSearchRegisterPage> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      appBar: AppBar(title: const Text('Tìm sinh viên đăng ký')),
+      appBar: AppBar(title: const Text('Search & Register Student')),
       body: _isLoading
           ? const Center(child: CircularProgressIndicator())
           : Padding(
@@ -138,7 +138,7 @@ class _StudentSearchRegisterPageState extends State<StudentSearchRegisterPage> {
                   TextField(
                     controller: _nameCtrl,
                     decoration: const InputDecoration(
-                      labelText: 'Tên sinh viên',
+                      labelText: 'Student Name',
                       border: OutlineInputBorder(),
                     ),
                   ),
@@ -149,7 +149,7 @@ class _StudentSearchRegisterPageState extends State<StudentSearchRegisterPage> {
                         child: TextField(
                           controller: _codeCtrl,
                           decoration: const InputDecoration(
-                            labelText: 'Mã số sinh viên',
+                            labelText: 'Student Code',
                             border: OutlineInputBorder(),
                           ),
                         ),
@@ -160,7 +160,7 @@ class _StudentSearchRegisterPageState extends State<StudentSearchRegisterPage> {
                           controller: _phoneCtrl,
                           keyboardType: TextInputType.phone,
                           decoration: const InputDecoration(
-                            labelText: 'Số điện thoại',
+                            labelText: 'Phone Number',
                             border: OutlineInputBorder(),
                           ),
                         ),
@@ -184,7 +184,7 @@ class _StudentSearchRegisterPageState extends State<StudentSearchRegisterPage> {
                             focusNode: focusNode,
                             onChanged: (val) => _classQuery = val,
                             decoration: const InputDecoration(
-                              labelText: 'Lớp',
+                              labelText: 'Class',
                               border: OutlineInputBorder(),
                             ),
                           );
@@ -196,18 +196,18 @@ class _StudentSearchRegisterPageState extends State<StudentSearchRegisterPage> {
                     child: ElevatedButton.icon(
                       onPressed: _search,
                       icon: const Icon(Icons.search),
-                      label: const Text('Tìm sinh viên'),
+                      label: const Text('Search Student'),
                     ),
                   ),
                   const SizedBox(height: 12),
                   Expanded(
                     child: !_hasSearched
                         ? const Center(
-                            child: Text('Nhập thông tin và nhấn Tìm sinh viên.'),
+                            child: Text('Enter info and tap Search Student.'),
                           )
                         : _results.isEmpty
                         ? const Center(
-                            child: Text('Không tìm thấy sinh viên phù hợp.'),
+                            child: Text('No matching students found.'),
                           )
                         : ListView.separated(
                             itemCount: _results.length,
@@ -221,13 +221,13 @@ class _StudentSearchRegisterPageState extends State<StudentSearchRegisterPage> {
                                     '${s.studentCode} - ${s.fullName}',
                                   ),
                                   subtitle: Text(
-                                    'Lớp: ${s.className ?? 'Chưa có'} • SĐT: ${s.phoneNumber ?? 'Chưa có'}',
+                                    'Class: ${s.className ?? 'N/A'} • Phone: ${s.phoneNumber ?? 'N/A'}',
                                   ),
                                   trailing: ElevatedButton(
                                     onPressed: _isRegistering
                                         ? null
                                         : () => _registerStudent(s),
-                                    child: const Text('Đăng ký'),
+                                    child: const Text('Register'),
                                   ),
                                 ),
                               );

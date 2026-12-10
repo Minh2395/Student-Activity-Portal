@@ -96,7 +96,7 @@ class _LoginPageState extends State<LoginPage> {
     } else {
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
-          content: Text(auth.errorMessage ?? 'Đăng nhập thất bại'),
+          content: Text(auth.errorMessage ?? 'Login failed'),
           backgroundColor: Colors.red,
         ),
       );
@@ -118,7 +118,7 @@ class _LoginPageState extends State<LoginPage> {
 
     return Scaffold(
       appBar: AppBar(
-        title: const Text('Đăng nhập - Khoa CNTT'),
+        title: const Text('Login - IT Faculty'),
         centerTitle: true,
       ),
       body: Center(
@@ -136,7 +136,7 @@ class _LoginPageState extends State<LoginPage> {
                 ),
                 const SizedBox(height: 12),
                 const Text(
-                  'Cổng Hoạt Động Học Thuật',
+                  'Student Activity Portal',
                   textAlign: TextAlign.center,
                   style: TextStyle(fontSize: 22, fontWeight: FontWeight.bold),
                 ),
@@ -150,7 +150,7 @@ class _LoginPageState extends State<LoginPage> {
                     }
                   },
                   decoration: InputDecoration(
-                    labelText: 'Tên đăng nhập',
+                    labelText: 'Username',
                     prefixIcon: const Icon(Icons.person),
                     border: const OutlineInputBorder(),
                     suffixIcon: _savedAccounts.isNotEmpty
@@ -160,7 +160,7 @@ class _LoginPageState extends State<LoginPage> {
                                   ? Icons.expand_less
                                   : Icons.expand_more,
                             ),
-                            tooltip: 'Tài khoản đã lưu',
+                            tooltip: 'Saved accounts',
                             onPressed: () {
                               setState(
                                 () => _showSuggestions = !_showSuggestions,
@@ -171,7 +171,7 @@ class _LoginPageState extends State<LoginPage> {
                   ),
                   validator: (value) {
                     if (value == null || value.trim().isEmpty) {
-                      return 'Vui lòng nhập tên đăng nhập';
+                      return 'Please enter username';
                     }
                     return null;
                   },
@@ -194,10 +194,10 @@ class _LoginPageState extends State<LoginPage> {
                             dense: true,
                             leading: const Icon(Icons.history, size: 20),
                             title: Text(account.username),
-                            subtitle: const Text('Tài khoản đã lưu'),
+                            subtitle: const Text('Saved account'),
                             trailing: IconButton(
                               icon: const Icon(Icons.close, size: 18),
-                              tooltip: 'Xóa gợi ý',
+                              tooltip: 'Remove suggestion',
                               onPressed: () => _removeAccount(account),
                             ),
                             onTap: () => _selectAccount(account),
@@ -216,7 +216,7 @@ class _LoginPageState extends State<LoginPage> {
                     }
                   },
                   decoration: InputDecoration(
-                    labelText: 'Mật khẩu',
+                    labelText: 'Password',
                     prefixIcon: const Icon(Icons.lock),
                     border: const OutlineInputBorder(),
                     suffixIcon: IconButton(
@@ -232,7 +232,7 @@ class _LoginPageState extends State<LoginPage> {
                   ),
                   validator: (value) {
                     if (value == null || value.isEmpty) {
-                      return 'Vui lòng nhập mật khẩu';
+                      return 'Please enter password';
                     }
                     return null;
                   },
@@ -241,7 +241,7 @@ class _LoginPageState extends State<LoginPage> {
                 CheckboxListTile(
                   value: _rememberMe,
                   onChanged: (val) => setState(() => _rememberMe = val ?? true),
-                  title: const Text('Nhớ mật khẩu'),
+                  title: const Text('Remember password'),
                   controlAffinity: ListTileControlAffinity.leading,
                   contentPadding: EdgeInsets.zero,
                 ),
@@ -262,7 +262,7 @@ class _LoginPageState extends State<LoginPage> {
                               child: CircularProgressIndicator(strokeWidth: 2),
                             )
                           : const Text(
-                              'Đăng nhập',
+                              'Login',
                               style: TextStyle(fontSize: 16),
                             ),
                     );
@@ -275,7 +275,7 @@ class _LoginPageState extends State<LoginPage> {
                       MaterialPageRoute(builder: (_) => const RegisterPage()),
                     );
                   },
-                  child: const Text('Chưa có tài khoản? Đăng ký ngay'),
+                  child: const Text('Don\'t have an account? Register now'),
                 ),
               ],
             ),

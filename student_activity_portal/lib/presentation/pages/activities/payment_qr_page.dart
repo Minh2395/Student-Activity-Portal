@@ -84,7 +84,9 @@ class _PaymentQrPageState extends State<PaymentQrPage> {
 
     return Scaffold(
       appBar: AppBar(
-        title: Text(isPaid ? 'Payment Receipt' : 'Activity Fee Payment'),
+        title: Text(
+          isPaid ? 'Payment Receipt' : 'Activity Fee Payment',
+        ),
       ),
       body: ListView(
         padding: const EdgeInsets.all(16),
@@ -212,7 +214,9 @@ class _PaymentQrPageState extends State<PaymentQrPage> {
                               )
                             : const Icon(Icons.check_circle_outline),
                         label: Text(
-                          _isProcessing ? 'Processing...' : 'Simulate Payment',
+                          _isProcessing
+                              ? 'Processing...'
+                              : 'Simulate Payment',
                         ),
                       ),
                     ),

@@ -123,6 +123,9 @@ public partial class ApplicationDbContext : DbContext
             entity.Property(e => e.Status)
                 .HasMaxLength(20)
                 .HasDefaultValue("Pending");
+            entity.Property(e => e.IsPayed)
+                .HasColumnName("isPayed")
+                .HasDefaultValue(false);
 
             entity.HasOne(d => d.Activity).WithMany(p => p.Registrations)
                 .HasForeignKey(d => d.ActivityId)

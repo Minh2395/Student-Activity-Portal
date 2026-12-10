@@ -3,6 +3,7 @@ import 'dart:math';
 class PaymentReceiptModel {
   final int registrationId;
   final String status;
+  final bool isPayed;
   final String paymentMethod;
   final String transactionCode;
   final DateTime paidAt;
@@ -10,6 +11,7 @@ class PaymentReceiptModel {
   const PaymentReceiptModel({
     required this.registrationId,
     required this.status,
+    this.isPayed = true,
     required this.paymentMethod,
     required this.transactionCode,
     required this.paidAt,
@@ -19,6 +21,7 @@ class PaymentReceiptModel {
     return PaymentReceiptModel(
       registrationId: json['registrationId'] as int,
       status: json['status'] as String,
+      isPayed: json['isPayed'] as bool? ?? true,
       paymentMethod: json['paymentMethod'] as String? ?? 'VietQR',
       transactionCode: json['transactionCode'] as String,
       paidAt: DateTime.parse(json['paidAt'] as String),

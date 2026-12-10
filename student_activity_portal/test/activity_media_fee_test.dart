@@ -263,13 +263,13 @@ void main() {
     );
 
     // 2. Select Tính phí
-    final feeChip = find.text('Tính phí');
+    final feeChip = find.text('Paid');
     await tester.ensureVisible(feeChip);
     await tester.tap(feeChip);
     await tester.pump();
 
     // 3. Pick & upload 2 images via Thêm ảnh button
-    final addImgBtn = find.text('Thêm ảnh');
+    final addImgBtn = find.text('Add Image');
     await tester.ensureVisible(addImgBtn);
     await tester.tap(addImgBtn);
     await tester.pumpAndSettle();
@@ -278,14 +278,14 @@ void main() {
     expect(find.text('anh2.png'), findsOneWidget);
 
     // 4. Delete second image
-    final deleteBtn = find.byTooltip('Xóa ảnh').last;
+    final deleteBtn = find.byTooltip('Delete Image').last;
     await tester.ensureVisible(deleteBtn);
     await tester.tap(deleteBtn);
     await tester.pump();
     expect(find.text('anh2.png'), findsNothing);
 
     // 5. Submit
-    final saveBtn = find.text('Lưu thay đổi');
+    final saveBtn = find.text('Save Changes');
     await tester.ensureVisible(saveBtn);
     await tester.tap(saveBtn);
     await tester.pumpAndSettle();
@@ -335,14 +335,14 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(find.text('Mô tả chi tiết hội thảo'), findsOneWidget);
-    expect(find.text('Miễn phí'), findsOneWidget);
+    expect(find.text('Free'), findsOneWidget);
     expect(find.text('1 / 2'), findsOneWidget);
 
-    await tester.tap(find.byTooltip('Ảnh tiếp theo'));
+    await tester.tap(find.byTooltip('Next Image'));
     await tester.pumpAndSettle();
     expect(find.text('2 / 2'), findsOneWidget);
 
-    await tester.tap(find.byTooltip('Ảnh trước'));
+    await tester.tap(find.byTooltip('Previous Image'));
     await tester.pumpAndSettle();
     expect(find.text('1 / 2'), findsOneWidget);
 

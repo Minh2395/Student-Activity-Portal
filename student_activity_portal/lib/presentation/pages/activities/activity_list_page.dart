@@ -46,7 +46,7 @@ class _ActivityListPageState extends State<ActivityListPage> {
     if (created == true && mounted) {
       ScaffoldMessenger.of(context).showSnackBar(
         const SnackBar(
-          content: Text('Tạo hoạt động thành công!'),
+          content: Text('Activity created successfully!'),
           backgroundColor: Colors.green,
         ),
       );
@@ -66,7 +66,7 @@ class _ActivityListPageState extends State<ActivityListPage> {
     if (deleted == true && mounted) {
       ScaffoldMessenger.of(context).showSnackBar(
         const SnackBar(
-          content: Text('Đã xóa hoạt động khỏi hệ thống.'),
+          content: Text('Activity deleted.'),
           backgroundColor: Colors.green,
         ),
       );
@@ -82,23 +82,26 @@ class _ActivityListPageState extends State<ActivityListPage> {
 
         return Scaffold(
           appBar: AppBar(
-            title: const Text('Hoạt động Khoa CNTT'),
+            title: const Text('IT Faculty Activities'),
             actions: [
               IconButton(
-                tooltip: 'Danh mục hoạt động',
+                tooltip: 'Activity Categories',
                 icon: const Icon(Icons.category),
-                onPressed: () {
-                  Navigator.push(
+                onPressed: () async {
+                  final selectedCategoryId = await Navigator.push<int?>(
                     context,
                     MaterialPageRoute(
                       builder: (_) =>
                           ActivityCategoryPage(activityProvider: _provider),
                     ),
                   );
+                  if (selectedCategoryId != null && mounted) {
+                    await _provider.selectCategory(selectedCategoryId);
+                  }
                 },
               ),
               IconButton(
-                tooltip: 'Quản lý đăng ký',
+                tooltip: isAdmin ? 'Manage Registrations' : 'My Registrations',
                 icon: const Icon(Icons.assignment_turned_in),
                 onPressed: () {
                   Navigator.push(
@@ -111,7 +114,7 @@ class _ActivityListPageState extends State<ActivityListPage> {
                 },
               ),
               IconButton(
-                tooltip: 'Làm mới',
+                tooltip: 'Refresh',
                 icon: const Icon(Icons.refresh),
                 onPressed: () => _provider.loadInitial(),
               ),
@@ -141,7 +144,7 @@ class _ActivityListPageState extends State<ActivityListPage> {
                           spacing: 8,
                           children: [
                             FilterChip(
-                              label: const Text('Tất cả'),
+                              label: const Text('All'),
                               selected: _provider.selectedCategoryId == null,
                               onSelected: (_) => _provider.selectCategory(null),
                             ),
@@ -190,7 +193,7 @@ class _ActivityListPageState extends State<ActivityListPage> {
               const SizedBox(height: 12),
               ElevatedButton(
                 onPressed: _provider.loadInitial,
-                child: const Text('Thử lại'),
+                child: const Text('Retry'),
               ),
             ],
           ),
@@ -198,7 +201,7 @@ class _ActivityListPageState extends State<ActivityListPage> {
       );
     }
     if (_provider.activities.isEmpty) {
-      return const Center(child: Text('Chưa có hoạt động nào.'));
+      return const Center(child: Text('No activities found.'));
     }
 
     return ListView.separated(
@@ -209,7 +212,7 @@ class _ActivityListPageState extends State<ActivityListPage> {
         final item = _provider.activities[index];
         final chargeLabel = item.isCharged == null
             ? ''
-            : (item.isCharged! ? ' • Tính phí' : ' • Miễn phí');
+            : (item.isCharged! ? ' • Paid' : ' • Free');
         return Card(
           child: ListTile(
             leading: item.images.isNotEmpty
@@ -228,7 +231,7 @@ class _ActivityListPageState extends State<ActivityListPage> {
               '${item.categoryName ?? ''}'
               '${item.location != null ? ' • ${item.location}' : ''}'
               '$chargeLabel\n'
-              'SL: ${item.currentParticipants}/${item.maxParticipants} • ${item.status}',
+              'Slots: ${item.currentParticipants}/${item.maxParticipants} • ${item.status}',
             ),
             isThreeLine: true,
             trailing: const Icon(Icons.chevron_right),

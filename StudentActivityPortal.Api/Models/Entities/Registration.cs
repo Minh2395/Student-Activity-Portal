@@ -1,4 +1,4 @@
-﻿using System;
+using System;
 using System.Collections.Generic;
 
 namespace StudentActivityPortal.Api.Models.Entities;
@@ -14,6 +14,8 @@ public partial class Registration
     public DateTime RegisteredAt { get; set; }
 
     public string Status { get; set; } = null!;
+
+    public bool IsPayed { get; set; }
 
     public virtual Activity Activity { get; set; } = null!;
 

@@ -26,40 +26,75 @@ public class RegistrationsController : ControllerBase
         _context = context;
     }
 
+    private static readonly HashSet<string> AllowedStatuses = new(StringComparer.OrdinalIgnoreCase)
+    {
+        "Pending",
+        "Approved",
+        "Rejected",
+        "Attended"
+    };
+
+    private int? GetCurrentUserId()
+    {
+        var userIdClaim =
+            User.FindFirstValue(ClaimTypes.NameIdentifier) ??
+            User.FindFirstValue("sub") ??
+            User.FindFirstValue("userId");
+
+        return int.TryParse(userIdClaim, out var id) ? id : null;
+    }
+
+    private static IQueryable<RegistrationResponseDto> ProjectToDto(IQueryable<Registration> query)
+    {
+        return query.Select(r => new RegistrationResponseDto
+        {
+            RegistrationId = r.RegistrationId,
+            StudentId = r.StudentId,
+            StudentCode = r.Student.StudentCode,
+            StudentName = r.Student.User.FullName,
+            ActivityId = r.ActivityId,
+            ActivityName = r.Activity.ActivityName,
+            RegisteredAt = r.RegisteredAt,
+            Status = r.Status,
+            IsPayed = r.IsPayed,
+            IsCharged = r.Activity.IsCharged
+        });
+    }
+
     [HttpGet]
     public async Task<ActionResult<IEnumerable<RegistrationResponseDto>>> GetRegistrations(
         [FromQuery] int? studentId = null,
         [FromQuery] int? activityId = null)
     {
         var query = _context.Registrations.AsNoTracking();
-        if (studentId.HasValue)
+
+        if (!User.IsInRole("Admin"))
+        {
+            var currentUserId = GetCurrentUserId();
+            if (!currentUserId.HasValue)
+            {
+                return Unauthorized(new { message = "Không xác định được tài khoản đang đăng nhập." });
+            }
+            query = query.Where(r => r.Student.UserId == currentUserId.Value);
+        }
+        else if (studentId.HasValue)
         {
             query = query.Where(r => r.StudentId == studentId.Value);
         }
+
         if (activityId.HasValue)
         {
             query = query.Where(r => r.ActivityId == activityId.Value);
         }
 
-        var items = await query
-            .OrderByDescending(r => r.RegisteredAt)
-            .Select(r => new RegistrationResponseDto
-            {
-                RegistrationId = r.RegistrationId,
-                StudentId = r.StudentId,
-                StudentCode = r.Student.StudentCode,
-                StudentName = r.Student.User.FullName,
-                ActivityId = r.ActivityId,
-                ActivityName = r.Activity.ActivityName,
-                RegisteredAt = r.RegisteredAt,
-                Status = r.Status
-            })
+        var items = await ProjectToDto(query.OrderByDescending(r => r.RegisteredAt))
             .ToListAsync();
 
         return Ok(items);
     }
 
     [HttpPost]
+    [Authorize(Roles = "Admin")]
     public async Task<ActionResult<RegistrationResponseDto>> CreateRegistration(
         [FromBody] CreateRegistrationDto dto)
     {
@@ -76,8 +111,7 @@ public class RegistrationsController : ControllerBase
 
         var exists = await _context.Registrations.AnyAsync(
             r => r.StudentId == dto.StudentId
-                && r.ActivityId == dto.ActivityId
-                && r.Status != "Cancelled");
+                && r.ActivityId == dto.ActivityId);
         if (exists)
         {
             return Conflict(new { message = "Sinh viên đã đăng ký hoạt động này." });
@@ -85,7 +119,6 @@ public class RegistrationsController : ControllerBase
 
         var activeCount = await _context.Registrations.CountAsync(
             r => r.ActivityId == dto.ActivityId
-                && r.Status != "Cancelled"
                 && r.Status != "Rejected");
         if (activeCount >= activity.MaxParticipants)
         {
@@ -97,26 +130,15 @@ public class RegistrationsController : ControllerBase
             StudentId = dto.StudentId,
             ActivityId = dto.ActivityId,
             RegisteredAt = DateTime.UtcNow,
-            Status = "Pending"
+            Status = "Pending",
+            IsPayed = false
         };
 
         _context.Registrations.Add(registration);
         await _context.SaveChangesAsync();
 
-        var response = await _context.Registrations
-            .AsNoTracking()
-            .Where(r => r.RegistrationId == registration.RegistrationId)
-            .Select(r => new RegistrationResponseDto
-            {
-                RegistrationId = r.RegistrationId,
-                StudentId = r.StudentId,
-                StudentCode = r.Student.StudentCode,
-                StudentName = r.Student.User.FullName,
-                ActivityId = r.ActivityId,
-                ActivityName = r.Activity.ActivityName,
-                RegisteredAt = r.RegisteredAt,
-                Status = r.Status
-            })
+        var response = await ProjectToDto(
+            _context.Registrations.AsNoTracking().Where(r => r.RegistrationId == registration.RegistrationId))
             .FirstAsync();
 
         return Ok(response);
@@ -132,14 +154,7 @@ public class RegistrationsController : ControllerBase
             return NotFound(new { message = "Không tìm thấy hoạt động." });
         }
 
-        var userIdClaim =
-            User.FindFirstValue(ClaimTypes.NameIdentifier) ??
-            User.FindFirstValue("sub") ??
-            User.FindFirstValue("userId");
-
-        int? resolvedUserId = int.TryParse(userIdClaim, out var claimUserId)
-            ? claimUserId
-            : dto.UserId;
+        int? resolvedUserId = GetCurrentUserId() ?? dto.UserId;
 
         if (!resolvedUserId.HasValue)
         {
@@ -168,8 +183,7 @@ public class RegistrationsController : ControllerBase
 
         var exists = await _context.Registrations.AnyAsync(
             r => r.StudentId == student.StudentId
-                && r.ActivityId == dto.ActivityId
-                && r.Status != "Cancelled");
+                && r.ActivityId == dto.ActivityId);
         if (exists)
         {
             return Conflict(new { message = "Bạn đã đăng ký hoạt động này." });
@@ -177,7 +191,6 @@ public class RegistrationsController : ControllerBase
 
         var activeCount = await _context.Registrations.CountAsync(
             r => r.ActivityId == dto.ActivityId
-                && r.Status != "Cancelled"
                 && r.Status != "Rejected");
         if (activeCount >= activity.MaxParticipants)
         {
@@ -189,26 +202,15 @@ public class RegistrationsController : ControllerBase
             StudentId = student.StudentId,
             ActivityId = dto.ActivityId,
             RegisteredAt = DateTime.UtcNow,
-            Status = "Pending"
+            Status = "Pending",
+            IsPayed = false
         };
 
         _context.Registrations.Add(registration);
         await _context.SaveChangesAsync();
 
-        var response = await _context.Registrations
-            .AsNoTracking()
-            .Where(r => r.RegistrationId == registration.RegistrationId)
-            .Select(r => new RegistrationResponseDto
-            {
-                RegistrationId = r.RegistrationId,
-                StudentId = r.StudentId,
-                StudentCode = r.Student.StudentCode,
-                StudentName = r.Student.User.FullName,
-                ActivityId = r.ActivityId,
-                ActivityName = r.Activity.ActivityName,
-                RegisteredAt = r.RegisteredAt,
-                Status = r.Status
-            })
+        var response = await ProjectToDto(
+            _context.Registrations.AsNoTracking().Where(r => r.RegistrationId == registration.RegistrationId))
             .FirstAsync();
 
         return Ok(response);
@@ -220,29 +222,26 @@ public class RegistrationsController : ControllerBase
         int id,
         [FromBody] UpdateRegistrationStatusDto dto)
     {
+        var trimmedStatus = dto.Status.Trim();
+        if (!AllowedStatuses.Contains(trimmedStatus))
+        {
+            return BadRequest(new
+            {
+                message = "Trạng thái không hợp lệ. Chỉ chấp nhận: Pending, Approved, Rejected, Attended."
+            });
+        }
+
         var registration = await _context.Registrations.FindAsync(id);
         if (registration == null)
         {
             return NotFound(new { message = "Không tìm thấy đăng ký." });
         }
 
-        registration.Status = dto.Status.Trim();
+        registration.Status = trimmedStatus;
         await _context.SaveChangesAsync();
 
-        var response = await _context.Registrations
-            .AsNoTracking()
-            .Where(r => r.RegistrationId == id)
-            .Select(r => new RegistrationResponseDto
-            {
-                RegistrationId = r.RegistrationId,
-                StudentId = r.StudentId,
-                StudentCode = r.Student.StudentCode,
-                StudentName = r.Student.User.FullName,
-                ActivityId = r.ActivityId,
-                ActivityName = r.Activity.ActivityName,
-                RegisteredAt = r.RegisteredAt,
-                Status = r.Status
-            })
+        var response = await ProjectToDto(
+            _context.Registrations.AsNoTracking().Where(r => r.RegistrationId == id))
             .FirstAsync();
 
         return Ok(response);
@@ -258,18 +257,13 @@ public class RegistrationsController : ControllerBase
 
         if (registration == null)
         {
-            return NotFound(new { message = "Registration not found." });
+            return NotFound(new { message = "Không tìm thấy đăng ký." });
         }
 
         if (!User.IsInRole("Admin") && !User.IsInRole("Organizer"))
         {
-            var userIdClaim =
-                User.FindFirstValue(ClaimTypes.NameIdentifier) ??
-                User.FindFirstValue("sub") ??
-                User.FindFirstValue("userId");
-
-            if (!int.TryParse(userIdClaim, out int currentUserId) ||
-                registration.Student.UserId != currentUserId)
+            var currentUserId = GetCurrentUserId();
+            if (!currentUserId.HasValue || registration.Student.UserId != currentUserId.Value)
             {
                 return Forbid();
             }
@@ -277,27 +271,30 @@ public class RegistrationsController : ControllerBase
 
         if (registration.Activity.IsCharged != true)
         {
-            return BadRequest(new { message = "This activity is free and does not require payment." });
+            return BadRequest(new { message = "Hoạt động này miễn phí, không cần thanh toán." });
         }
 
-        if (registration.Status == "Cancelled" || registration.Status == "Rejected")
+        if (registration.Status == "Rejected")
         {
-            return BadRequest(new { message = "Cannot pay for a cancelled or rejected registration." });
+            return BadRequest(new { message = "Không thể thanh toán cho đăng ký đã bị từ chối." });
+        }
+
+        if (registration.IsPayed)
+        {
+            return BadRequest(new { message = "Đăng ký này đã được thanh toán." });
         }
 
         var transactionCode = $"SIM-{Guid.NewGuid().ToString("N")[..12].ToUpperInvariant()}";
         var paidAt = DateTime.UtcNow;
 
-        if (registration.Status == "Pending")
-        {
-            registration.Status = "Approved";
-            await _context.SaveChangesAsync();
-        }
+        registration.IsPayed = true;
+        await _context.SaveChangesAsync();
 
         return Ok(new
         {
             registrationId = registration.RegistrationId,
             status = registration.Status,
+            isPayed = registration.IsPayed,
             paymentMethod = "VietQR",
             transactionCode,
             paidAt
@@ -307,10 +304,21 @@ public class RegistrationsController : ControllerBase
     [HttpDelete("{id:int}")]
     public async Task<IActionResult> DeleteRegistration(int id)
     {
-        var registration = await _context.Registrations.FindAsync(id);
+        var registration = await _context.Registrations
+            .Include(r => r.Student)
+            .FirstOrDefaultAsync(r => r.RegistrationId == id);
         if (registration == null)
         {
             return NotFound(new { message = "Không tìm thấy đăng ký." });
+        }
+
+        if (!User.IsInRole("Admin"))
+        {
+            var currentUserId = GetCurrentUserId();
+            if (!currentUserId.HasValue || registration.Student.UserId != currentUserId.Value)
+            {
+                return Forbid();
+            }
         }
 
         _context.Registrations.Remove(registration);

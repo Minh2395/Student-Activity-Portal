@@ -66,8 +66,8 @@ void main() {
 
     await tester.enterText(find.byType(TextFormField).at(1), '123');
     await tester.pump();
-    expect(find.text('Mật khẩu phải có ít nhất 8 ký tự'), findsOneWidget);
-    expect(find.text('Vui lòng nhập email đúng định dạng'), findsNothing);
+    expect(find.text('Password must be at least 8 characters'), findsOneWidget);
+    expect(find.text('Please enter a valid email'), findsNothing);
   });
 
   testWidgets('AddActivityPage supports edit mode', (
@@ -91,7 +91,7 @@ void main() {
         home: AddActivityPage(activityProvider: provider, activity: activity),
       ),
     );
-    expect(find.text('Cập nhật hoạt động'), findsOneWidget);
+    expect(find.text('Update Activity'), findsOneWidget);
     expect(find.text('Hội thảo Flutter'), findsOneWidget);
   });
 }
