@@ -353,7 +353,7 @@ class _AddActivityPageState extends State<AddActivityPage> {
                         ),
                       ),
                       title: Text(
-                        path.split('/').last,
+                        path.split(RegExp(r'[/\\]')).last,
                         maxLines: 1,
                         overflow: TextOverflow.ellipsis,
                       ),

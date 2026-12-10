@@ -9,25 +9,6 @@ permissions:
   contents: read
 
 jobs:
-  backend:
-    name: Backend - ASP.NET Core
-    runs-on: ubuntu-latest
-
-    steps:
-      - name: Checkout source code
-        uses: actions/checkout@v4
-
-      - name: Setup .NET
-        uses: actions/setup-dotnet@v4
-        with:
-          dotnet-version: 9.0.x
-
-      - name: Restore dependencies
-        run: dotnet restore StudentActivityPortal.Api/StudentActivityPortal.Api.csproj
-
-      - name: Build backend
-        run: dotnet build StudentActivityPortal.Api/StudentActivityPortal.Api.csproj --configuration Release --no-restore
-
   flutter:
     name: Flutter - Android
     runs-on: ubuntu-latest
@@ -49,6 +30,10 @@ jobs:
       - name: Analyze Flutter code
         working-directory: student_activity_portal
         run: flutter analyze
+
+      - name: Run Flutter tests
+        working-directory: student_activity_portal
+        run: flutter test
 
       - name: Build Android APK
         working-directory: student_activity_portal

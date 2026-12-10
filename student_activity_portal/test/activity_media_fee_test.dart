@@ -97,6 +97,18 @@ void main() {
     expect(updated.images, ['assets/images/icpc2.png']);
   });
 
+  test('ActivityRepository preserves uploaded image filename', () async {
+    final repo = ActivityRepository();
+    final fileName = 'activity-image-${DateTime.now().microsecondsSinceEpoch}.png';
+    final uploadedPaths = await repo.uploadImages([
+      (name: fileName, path: null, bytes: [1, 2, 3]),
+    ]);
+
+    expect(uploadedPaths.single, contains('activity_images'));
+    expect(uploadedPaths.single.split(RegExp(r'[/\\]')).last, fileName);
+    await repo.deleteUploadedImage(uploadedPaths.single);
+  });
+
   testWidgets('AddActivityPage supports adding, editing, deleting multiple images, description, and fee toggle', (
     WidgetTester tester,
   ) async {
@@ -111,8 +123,8 @@ void main() {
           activityProvider: provider,
           activity: legacyActivity,
           onPickImages: () async => [
-            'assets/images/anh1.png',
-            'assets/images/anh2.png',
+            r'C:\uploads\anh1.png',
+            r'C:\uploads\anh2.png',
           ],
         ),
       ),
@@ -150,7 +162,7 @@ void main() {
     final updated = await ActivityRepository().getActivityById(3);
     expect(updated.description, 'Mô tả đã cập nhật');
     expect(updated.isCharged, true);
-    expect(updated.images, ['assets/images/anh1.png']);
+    expect(updated.images, [r'C:\uploads\anh1.png']);
 
     provider.dispose();
   });

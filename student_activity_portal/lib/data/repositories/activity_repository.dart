@@ -137,9 +137,15 @@ class ActivityRepository {
 
     for (final f in files) {
       final safeName = p.basename(f.name.isEmpty ? 'image.png' : f.name);
-      final targetName =
-          '${DateTime.now().microsecondsSinceEpoch}_$safeName';
-      final targetPath = p.join(dir.path, targetName);
+      var targetName = safeName;
+      var targetPath = p.join(dir.path, targetName);
+      var suffix = DateTime.now().microsecondsSinceEpoch;
+      while (await File(targetPath).exists()) {
+        targetName =
+            '${p.basenameWithoutExtension(safeName)}_$suffix${p.extension(safeName)}';
+        targetPath = p.join(dir.path, targetName);
+        suffix++;
+      }
 
       if (f.bytes != null) {
         await File(targetPath).writeAsBytes(f.bytes!);
