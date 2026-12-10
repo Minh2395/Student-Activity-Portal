@@ -2,8 +2,10 @@ import 'package:flutter/material.dart';
 
 import '../../../business/providers/activity_provider.dart';
 import '../../../data/models/activity.dart';
+import '../../../data/models/registration.dart';
 import '../../widgets/activity_image_view.dart';
 import 'add_activity_page.dart';
+import 'payment_qr_page.dart';
 import 'student_search_register_page.dart';
 
 class ActivityDetailPage extends StatefulWidget {
@@ -122,6 +124,48 @@ class _ActivityDetailPageState extends State<ActivityDetailPage> {
       MaterialPageRoute(
         builder: (_) => StudentSearchRegisterPage(
           activity: _activity,
+          activityProvider: widget.activityProvider,
+        ),
+      ),
+    );
+  }
+
+  Future<void> _registerCurrentUser() async {
+    final ok = await widget.activityProvider.registerCurrentStudent(
+      activityId: _activity.activityId,
+    );
+    if (!mounted) return;
+    if (!ok) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(
+            widget.activityProvider.errorMessage ?? 'Registration failed.',
+          ),
+          backgroundColor: Colors.red,
+        ),
+      );
+      return;
+    }
+
+    final regs = widget.activityProvider.registrations;
+    if (_activity.isCharged == true && regs.isNotEmpty) {
+      await _openPaymentQr(regs.first);
+    } else {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text('Đăng ký tham gia thành công!'),
+          backgroundColor: Colors.green,
+        ),
+      );
+    }
+  }
+
+  Future<void> _openPaymentQr(RegistrationModel registration) async {
+    await Navigator.push<bool>(
+      context,
+      MaterialPageRoute(
+        builder: (_) => PaymentQrPage(
+          registration: registration,
           activityProvider: widget.activityProvider,
         ),
       ),
@@ -298,6 +342,21 @@ class _ActivityDetailPageState extends State<ActivityDetailPage> {
             SizedBox(
               width: double.infinity,
               child: ElevatedButton.icon(
+                onPressed: _registerCurrentUser,
+                icon: Icon(
+                  act.isCharged == true ? Icons.qr_code_2 : Icons.how_to_reg,
+                ),
+                label: Text(
+                  act.isCharged == true
+                      ? 'Đăng ký & Thanh toán QR'
+                      : 'Đăng ký tham gia',
+                ),
+              ),
+            ),
+            const SizedBox(height: 8),
+            SizedBox(
+              width: double.infinity,
+              child: OutlinedButton.icon(
                 onPressed: _openStudentSearch,
                 icon: const Icon(Icons.person_search),
                 label: const Text('Tìm & đăng ký sinh viên tham gia'),
@@ -329,25 +388,39 @@ class _ActivityDetailPageState extends State<ActivityDetailPage> {
                           '${r.studentCode ?? ''} ${r.studentName ?? 'SV #${r.studentId}'}',
                         ),
                         subtitle: Text('Trạng thái: ${r.status}'),
-                        trailing: PopupMenuButton<String>(
-                          onSelected: (status) =>
-                              _updateStatus(r.registrationId, status),
-                          itemBuilder: (_) => const [
-                            PopupMenuItem(
-                              value: 'Approved',
-                              child: Text('Duyệt (Approved)'),
-                            ),
-                            PopupMenuItem(
-                              value: 'Rejected',
-                              child: Text('Từ chối (Rejected)'),
-                            ),
-                            PopupMenuItem(
-                              value: 'Attended',
-                              child: Text('Điểm danh (Attended)'),
-                            ),
-                            PopupMenuItem(
-                              value: 'Cancelled',
-                              child: Text('Hủy (Cancelled)'),
+                        trailing: Row(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            if (act.isCharged == true && r.status == 'Pending')
+                              IconButton(
+                                tooltip: 'Pay via QR',
+                                icon: const Icon(
+                                  Icons.qr_code_2,
+                                  color: Colors.blue,
+                                ),
+                                onPressed: () => _openPaymentQr(r),
+                              ),
+                            PopupMenuButton<String>(
+                              onSelected: (status) =>
+                                  _updateStatus(r.registrationId, status),
+                              itemBuilder: (_) => const [
+                                PopupMenuItem(
+                                  value: 'Approved',
+                                  child: Text('Duyệt (Approved)'),
+                                ),
+                                PopupMenuItem(
+                                  value: 'Rejected',
+                                  child: Text('Từ chối (Rejected)'),
+                                ),
+                                PopupMenuItem(
+                                  value: 'Attended',
+                                  child: Text('Điểm danh (Attended)'),
+                                ),
+                                PopupMenuItem(
+                                  value: 'Cancelled',
+                                  child: Text('Hủy (Cancelled)'),
+                                ),
+                              ],
                             ),
                           ],
                         ),

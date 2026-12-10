@@ -13,14 +13,14 @@ class AddNotificationPage extends StatefulWidget {
 
 class _AddNotificationPageState extends State<AddNotificationPage> {
   final _formKey = GlobalKey<FormState>();
-  final _titleCtrl = TextEditingController();
-  final _contentCtrl = TextEditingController();
+  final _titleController = TextEditingController();
+  final _contentController = TextEditingController();
   bool _isSaving = false;
 
   @override
   void dispose() {
-    _titleCtrl.dispose();
-    _contentCtrl.dispose();
+    _titleController.dispose();
+    _contentController.dispose();
     super.dispose();
   }
 
@@ -29,8 +29,8 @@ class _AddNotificationPageState extends State<AddNotificationPage> {
     setState(() => _isSaving = true);
 
     final ok = await widget.notificationProvider.createNotification(
-      title: _titleCtrl.text.trim(),
-      content: _contentCtrl.text.trim(),
+      title: _titleController.text.trim(),
+      content: _contentController.text.trim(),
     );
 
     if (!mounted) return;
@@ -42,7 +42,8 @@ class _AddNotificationPageState extends State<AddNotificationPage> {
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
           content: Text(
-            widget.notificationProvider.errorMessage ?? 'Tạo thông báo thất bại',
+            widget.notificationProvider.errorMessage ??
+                'Failed to create notification',
           ),
           backgroundColor: Colors.red,
         ),
@@ -53,34 +54,34 @@ class _AddNotificationPageState extends State<AddNotificationPage> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      appBar: AppBar(title: const Text('Tạo thông báo mới')),
+      appBar: AppBar(title: const Text('Create Notification')),
       body: Form(
         key: _formKey,
         child: ListView(
           padding: const EdgeInsets.all(16),
           children: [
             TextFormField(
-              controller: _titleCtrl,
+              controller: _titleController,
               maxLength: 200,
               decoration: const InputDecoration(
-                labelText: 'Tiêu đề thông báo *',
+                labelText: 'Title *',
                 border: OutlineInputBorder(),
               ),
               validator: (v) => (v == null || v.trim().isEmpty)
-                  ? 'Vui lòng nhập tiêu đề'
+                  ? 'Please enter a title'
                   : null,
             ),
             const SizedBox(height: 12),
             TextFormField(
-              controller: _contentCtrl,
+              controller: _contentController,
               maxLines: 5,
               decoration: const InputDecoration(
-                labelText: 'Nội dung thông báo *',
+                labelText: 'Content *',
                 alignLabelWithHint: true,
                 border: OutlineInputBorder(),
               ),
               validator: (v) => (v == null || v.trim().isEmpty)
-                  ? 'Vui lòng nhập nội dung'
+                  ? 'Please enter content'
                   : null,
             ),
             const SizedBox(height: 20),
@@ -93,7 +94,7 @@ class _AddNotificationPageState extends State<AddNotificationPage> {
                       child: CircularProgressIndicator(strokeWidth: 2),
                     )
                   : const Icon(Icons.send),
-              label: Text(_isSaving ? 'Đang gửi...' : 'Gửi thông báo'),
+              label: Text(_isSaving ? 'Sending...' : 'Send Notification'),
             ),
           ],
         ),

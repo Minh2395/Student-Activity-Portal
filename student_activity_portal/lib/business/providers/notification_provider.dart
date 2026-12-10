@@ -18,12 +18,14 @@ class NotificationProvider extends ChangeNotifier {
   String? get errorMessage => _errorMessage;
   int get unreadCount => _notifications.where((n) => !n.isRead).length;
 
-  Future<void> loadNotifications({int? userId}) async {
+  Future<void> loadNotifications({bool isManager = false, int? userId}) async {
     _isLoading = true;
     _errorMessage = null;
     notifyListeners();
     try {
-      _notifications = await _repository.getNotifications(userId: userId);
+      _notifications = isManager
+          ? await _repository.getNotifications(userId: userId)
+          : await _repository.getMyNotifications();
     } catch (e) {
       _errorMessage = e.toString().replaceFirst('Exception: ', '');
     } finally {
@@ -54,13 +56,10 @@ class NotificationProvider extends ChangeNotifier {
     }
   }
 
-  Future<bool> markAsRead(int notificationId, {int? userId}) async {
+  Future<bool> markAsRead(int notificationId) async {
     _errorMessage = null;
     try {
-      final updated = await _repository.markAsRead(
-        notificationId,
-        userId: userId,
-      );
+      final updated = await _repository.markAsRead(notificationId);
       final idx = _notifications.indexWhere(
         (n) => n.notificationId == notificationId,
       );
